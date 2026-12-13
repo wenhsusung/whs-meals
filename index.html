@@ -17,26 +17,46 @@
   <link id="favicon-link" rel="icon" type="image/png" href="" />
   <link id="manifest-link" rel="manifest" href="" />
 
-  <!-- 同步繪製 100% 不透明 PNG 圖示與 Data URI Manifest，修復 iOS 主畫面圖示變黑問題 -->
+  <!-- 同步繪製 100% 不透明 PNG 圖示與 Data URI Manifest，確保 iOS 主畫面圖示清晰不變黑 -->
   <script>
     (function initOpaqueAppIconsAndManifest() {
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        if (typeof ctx.roundRect === 'function') {
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, r);
+          ctx.fill();
+          return;
+        }
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       function renderOpaqueIconDataUrl(size) {
         try {
-          const canvas = document.createElement('canvas');
+          var canvas = document.createElement('canvas');
           canvas.width = size;
           canvas.height = size;
-          const ctx = canvas.getContext('2d');
+          var ctx = canvas.getContext('2d');
           if (!ctx) return '';
 
-          // 1. 100% 不透明滿版森林綠漸層底色（無透明像素，避免 iOS 圓角裁切出現黑底）
-          const grad = ctx.createLinearGradient(0, 0, size, size);
+          // 100% 不透明滿版森林綠漸層底色（無透明像素，避免 iOS 圓角裁切產生黑底）
+          var grad = ctx.createLinearGradient(0, 0, size, size);
           grad.addColorStop(0, '#2d6a53');
           grad.addColorStop(1, '#1d4d3c');
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, size, size);
 
-          // 縮放比例（以 180px 為基準，內縮 24px 安全邊界）
-          const s = size / 180;
+          var s = size / 180;
           ctx.save();
           ctx.scale(s, s);
 
@@ -46,19 +66,19 @@
           ctx.arc(90, 90, 62, 0, Math.PI * 2);
           ctx.fill();
 
-          // 2. 三條白色熱氣蒸氣線
+          // 三條白色熱氣蒸氣線
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
           ctx.lineWidth = 6.5;
           ctx.lineCap = 'round';
           [66, 90, 114].forEach(function (x, idx) {
-            const topY = idx === 1 ? 38 : 44;
+            var topY = idx === 1 ? 38 : 44;
             ctx.beginPath();
             ctx.moveTo(x, 66);
             ctx.quadraticCurveTo(x - 6, 56, x + 2, topY);
             ctx.stroke();
           });
 
-          // 3. 潔白餐碗主體
+          // 潔白餐碗主體
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.moveTo(38, 86);
@@ -67,19 +87,13 @@
           ctx.closePath();
           ctx.fill();
 
-          // 碗緣高光線
+          // 碗緣高光線與碗底底座
           ctx.fillStyle = '#e8f3ee';
-          ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(34, 80, 112, 11, 5.5) : ctx.rect(34, 80, 112, 11);
-          ctx.fill();
-
-          // 碗底底座
+          drawRoundedRect(ctx, 34, 80, 112, 11, 5.5);
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(66, 134, 48, 10, 5) : ctx.rect(66, 134, 48, 10);
-          ctx.fill();
+          drawRoundedRect(ctx, 66, 134, 48, 10, 5);
 
-          // 4. 暖橘色點綴圓點
+          // 暖橘色點綴圓點
           ctx.fillStyle = '#d96528';
           ctx.beginPath();
           ctx.arc(124, 62, 10, 0, Math.PI * 2);
@@ -92,22 +106,20 @@
         }
       }
 
-      const icon180 = renderOpaqueIconDataUrl(180);
-      const icon512 = renderOpaqueIconDataUrl(512);
+      var icon180 = renderOpaqueIconDataUrl(180);
+      var icon512 = renderOpaqueIconDataUrl(512);
       window.__APP_ICON_180_PNG__ = icon180;
 
-      if (icon180) {
-        const l1 = document.getElementById('apple-touch-icon-link');
-        const l2 = document.getElementById('apple-touch-icon-pre');
-        const l3 = document.getElementById('favicon-link');
-        if (l1) l1.href = icon180;
-        if (l2) l2.href = icon180;
-        if (l3) l3.href = icon180;
-      }
-
-      // 使用 Data URI Manifest（避免 iOS 不支援 blob: manifest）
       try {
-        const manifestObj = {
+        if (icon180) {
+          var l1 = document.getElementById('apple-touch-icon-link');
+          var l2 = document.getElementById('apple-touch-icon-pre');
+          var l3 = document.getElementById('favicon-link');
+          if (l1) l1.href = icon180;
+          if (l2) l2.href = icon180;
+          if (l3) l3.href = icon180;
+        }
+        var manifestObj = {
           name: '今天吃什麼 — 餐飲決策與熱量追蹤',
           short_name: '今天吃什麼',
           start_url: './',
@@ -119,32 +131,34 @@
             { src: icon512 || icon180, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
           ]
         };
-        const mLink = document.getElementById('manifest-link');
-        if (mLink) {
+        var mLink = document.getElementById('manifest-link');
+        if (mLink && icon180) {
           mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
         }
       } catch (e) {}
 
       // 非同步偵測同目錄是否已上傳實體 apple-touch-icon.png（GitHub Pages 原生相容）
-      if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
-        fetch('./apple-touch-icon.png', { method: 'HEAD', cache: 'no-cache' })
-          .then(function (resp) {
-            if (resp && resp.ok) {
-              const staticUrl = './apple-touch-icon.png?v=1.2.0';
-              const l1 = document.getElementById('apple-touch-icon-link');
-              const l2 = document.getElementById('apple-touch-icon-pre');
-              if (l1) l1.href = staticUrl;
-              if (l2) l2.href = staticUrl;
-            }
-          })
-          .catch(function () {});
-      }
+      try {
+        if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && typeof fetch === 'function') {
+          fetch('./apple-touch-icon.png', { method: 'HEAD', cache: 'no-cache' })
+            .then(function (resp) {
+              if (resp && resp.ok) {
+                var staticUrl = './apple-touch-icon.png?v=1.3.0';
+                var l1 = document.getElementById('apple-touch-icon-link');
+                var l2 = document.getElementById('apple-touch-icon-pre');
+                if (l1) l1.href = staticUrl;
+                if (l2) l2.href = staticUrl;
+              }
+            })
+            .catch(function () {});
+        }
+      } catch (e) {}
     })();
   </script>
 
   <style>
     /* =========================================================
-       設計系統變數（延續 v1.1.0 鼠尾草灰綠＋森林綠視覺美學）
+       設計系統變數（清新健康森林綠＋暖白視覺風格）
     ========================================================= */
     :root {
       --bg: #f3f6f4;
@@ -161,6 +175,7 @@
       --primary-border: #bdd6ca;
 
       --accent: #d96528;
+      --accent-hover: #be541c;
       --accent-soft: #fff1ea;
       --danger: #dc2626;
       --danger-soft: #fee2e2;
@@ -233,10 +248,9 @@
       position: relative;
       z-index: 30;
       background: #ffffff;
-      border-bottom: 1px solid #e2e9e5;
+      border-bottom: 1px solid var(--border);
       padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
     }
-
     .header-inner {
       max-width: 720px;
       margin: 0 auto;
@@ -245,14 +259,12 @@
       justify-content: space-between;
       gap: 10px;
     }
-
     .brand {
       display: flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
     }
-
     .brand-icon {
       width: 32px;
       height: 32px;
@@ -262,7 +274,6 @@
       place-items: center;
       flex-shrink: 0;
     }
-
     .brand-title {
       font-weight: 800;
       font-size: 1.05rem;
@@ -271,7 +282,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
     .version-chip {
       display: inline-flex;
       align-items: center;
@@ -283,7 +293,6 @@
       font-weight: 700;
       flex-shrink: 0;
     }
-
     .today-kcal-badge {
       display: inline-flex;
       align-items: center;
@@ -308,16 +317,14 @@
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
-      background: #f3f6f4;
+      background: var(--bg);
       width: 100%;
     }
-
     .app-main {
       max-width: 720px;
       margin: 0 auto;
       padding: 14px 14px 28px;
     }
-
     .tab-panel {
       display: none;
       animation: fadeIn 0.16s ease;
@@ -330,20 +337,19 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* 3. 底部四分頁導覽列（Flex 子元素，絕不使用 position: fixed） */
+    /* 3. 底部四分頁導覽列（Flex 子元素，貼齊底部） */
     .bottom-nav {
       flex-shrink: 0;
       position: relative;
       z-index: 30;
       width: 100%;
       background: #ffffff;
-      border-top: 1px solid #e2e9e5;
-      display: grid !important;
+      border-top: 1px solid var(--border);
+      display: grid;
       grid-template-columns: repeat(4, 1fr);
       padding: 6px 0 max(8px, calc(env(safe-area-inset-bottom, 0px) * 0.45));
       box-shadow: 0 -2px 10px rgba(28, 36, 33, 0.04);
     }
-
     .nav-item {
       display: flex;
       flex-direction: column;
@@ -368,7 +374,7 @@
     }
 
     /* =========================================================
-       通用元件：卡片、按鈕、徽章
+       通用元件
     ========================================================= */
     .card {
       background: var(--surface);
@@ -380,7 +386,6 @@
     .card + .card {
       margin-top: 14px;
     }
-
     .card-head {
       display: flex;
       flex-wrap: wrap;
@@ -416,12 +421,18 @@
       transition: all 0.15s ease;
       white-space: nowrap;
     }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .btn-primary { background: var(--primary); color: #ffffff; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
     .btn-accent { background: var(--accent); color: #ffffff; }
+    .btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
     .btn-soft { background: var(--primary-soft); color: var(--primary); }
     .btn-outline { background: #ffffff; border: 1px solid var(--border); color: var(--text); }
     .btn-danger-soft { background: var(--danger-soft); color: var(--danger); }
+    .btn-warn-soft { background: var(--warn-bg); color: var(--warn-text); }
     .btn-sm { padding: 6px 11px; font-size: 0.8rem; border-radius: 8px; }
 
     .badge {
@@ -571,12 +582,12 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .meal-name { margin: 0; font-size: 0.98rem; font-weight: 800; }
+    .meal-name { margin: 0; font-size: 0.98rem; font-weight: 800; word-break: break-word; }
     .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .meal-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; }
 
     /* =========================================================
-       分頁 2：食材食譜
+       分頁 2 & 3：食材食譜與外食
     ========================================================= */
     .seg-bar {
       display: grid;
@@ -612,7 +623,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
     .ing-card.out {
       background: #f4f6f5;
@@ -622,8 +633,8 @@
     .switch {
       position: relative;
       display: inline-block;
-      width: 46px;
-      height: 26px;
+      width: 44px;
+      height: 24px;
       flex-shrink: 0;
     }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -632,14 +643,14 @@
       inset: 0;
       cursor: pointer;
       background: #cbd5d1;
-      border-radius: 26px;
+      border-radius: 24px;
       transition: 0.2s;
     }
     .slider::before {
       content: "";
       position: absolute;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       left: 3px;
       bottom: 3px;
       background: #ffffff;
@@ -649,6 +660,10 @@
     }
     .switch input:checked + .slider { background: var(--primary); }
     .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    .search-bar {
+      margin-bottom: 12px;
+    }
 
     /* =========================================================
        分頁 4：紀錄與備份
@@ -762,6 +777,27 @@
       border-left: 4px solid var(--primary);
     }
 
+    .clear-option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .clear-option-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .clear-option-btn.danger:hover {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
     .app-footer {
       text-align: center;
       font-size: 0.78rem;
@@ -787,7 +823,7 @@
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(20, 26, 24, 0.5);
+      background: rgba(20, 26, 24, 0.52);
       backdrop-filter: blur(3px);
       display: none;
       align-items: center;
@@ -798,7 +834,7 @@
     .modal-dialog {
       width: 100%;
       max-width: 500px;
-      max-height: 84vh;
+      max-height: 85vh;
       overflow-y: auto;
       background: #ffffff;
       border-radius: var(--radius-lg);
@@ -809,7 +845,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .modal-title { margin: 0; font-size: 1.06rem; font-weight: 800; }
     .modal-footer {
@@ -822,7 +858,7 @@
     }
 
     .ing-picker {
-      max-height: 175px;
+      max-height: 195px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -841,6 +877,23 @@
       background: #ffffff;
       border-radius: 8px;
       font-size: 0.84rem;
+    }
+    .gram-input {
+      width: 72px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      text-align: right;
+      font-size: 0.82rem;
+    }
+    .kcal-preview-box {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 12px;
     }
 
     .toast-wrap {
@@ -868,9 +921,13 @@
     }
     .empty-box {
       text-align: center;
-      padding: 26px 12px;
+      padding: 24px 12px;
       color: var(--text-muted);
       font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
 
     @media (max-width: 560px) {
@@ -894,7 +951,7 @@
           </svg>
         </div>
         <span class="brand-title">今天吃什麼</span>
-        <span class="version-chip" id="headerVersion">v1.2.0</span>
+        <span class="version-chip" id="headerVersion">v1.3.0</span>
       </div>
       <div class="today-kcal-badge" id="headerTodayBadge">今日 0 kcal</div>
     </div>
@@ -937,11 +994,11 @@
         </div>
       </section>
 
-      <!-- ==================== 分頁 2：食材食譜 ==================== -->
+      <!-- ==================== 分頁 2：食材與食譜 ==================== -->
       <section id="tab-fridge" class="tab-panel">
         <div class="seg-bar" id="fridgeSubTabs">
-          <button type="button" class="seg-btn active" data-sub="ingredients">🥬 冰箱食材 (16)</button>
-          <button type="button" class="seg-btn" data-sub="recipes">🍳 自煮食譜 (7)</button>
+          <button type="button" class="seg-btn active" data-action="switch-fridge-sub" data-sub="ingredients">🥬 冰箱食材 (0)</button>
+          <button type="button" class="seg-btn" data-action="switch-fridge-sub" data-sub="recipes">🍳 自煮食譜 (0)</button>
         </div>
 
         <div id="sub-ingredients">
@@ -949,9 +1006,9 @@
             <div class="card-head">
               <div>
                 <h2 class="card-title">冰箱食材庫存</h2>
-                <p class="card-sub">切換開關即時更新自煮食譜的可用狀態</p>
+                <p class="card-sub">標示每 100g 熱量，切換開關即時更新自煮食譜可用狀態</p>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddIngredient">＋ 新增食材</button>
+              <button type="button" class="btn btn-primary btn-sm" data-action="open-add-ing">＋ 新增食材</button>
             </div>
             <div class="ing-grid" id="ingredientGrid"></div>
           </div>
@@ -962,9 +1019,9 @@
             <div class="card-head">
               <div>
                 <h2 class="card-title">自煮食譜清單</h2>
-                <p class="card-sub">自動計算「食材熱量 + 烹調法加成」並比對冰箱庫存</p>
+                <p class="card-sub">自動計算「食材克數熱量 + 烹調法加成」並比對冰箱庫存</p>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddRecipe">＋ 新增食譜</button>
+              <button type="button" class="btn btn-primary btn-sm" data-action="open-add-recipe">＋ 新增食譜</button>
             </div>
             <div class="meal-grid" id="recipeGrid"></div>
           </div>
@@ -977,9 +1034,12 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">🍱 外食餐廳與餐點清單</h2>
-              <p class="card-sub">餐廳名稱＋具體餐點雙層結構，清楚標示官方標示或估算熱量</p>
+              <p class="card-sub">餐廳名稱＋具體餐點雙層結構，支援搜尋、編輯與熱量來源標示</p>
             </div>
-            <button type="button" class="btn btn-accent btn-sm" id="btnAddDineOut">＋ 新增外食</button>
+            <button type="button" class="btn btn-accent btn-sm" data-action="open-add-dine">＋ 新增外食</button>
+          </div>
+          <div class="search-bar">
+            <input type="search" id="dineOutSearchInput" class="form-control" placeholder="🔍 搜尋餐廳或餐點名稱..." />
           </div>
           <div class="meal-grid" id="dineOutGrid"></div>
         </div>
@@ -995,9 +1055,9 @@
               <p class="card-sub">點擊任一天長條或節點可檢視該日明細</p>
             </div>
             <div class="range-pills" id="chartRangePills">
-              <button type="button" class="range-pill active" data-days="7">近 7 天</button>
-              <button type="button" class="range-pill" data-days="14">近 14 天</button>
-              <button type="button" class="range-pill" data-days="30">近 30 天</button>
+              <button type="button" class="range-pill active" data-action="set-chart-days" data-days="7">近 7 天</button>
+              <button type="button" class="range-pill" data-action="set-chart-days" data-days="14">近 14 天</button>
+              <button type="button" class="range-pill" data-action="set-chart-days" data-days="30">近 30 天</button>
             </div>
           </div>
 
@@ -1011,8 +1071,8 @@
               <div class="kpi-val" id="kpiAvg">0 kcal</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-lbl">單日最高</div>
-              <div class="kpi-val" id="kpiMax">0 kcal</div>
+              <div class="kpi-lbl">超標天數</div>
+              <div class="kpi-val" id="kpiOverDays">0 天</div>
             </div>
           </div>
 
@@ -1024,74 +1084,75 @@
               <span><span class="dot" style="background:#d96528;"></span>超過目標</span>
               <span>--- 目標 <strong id="targetLabelVal">1800</strong> kcal</span>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" id="btnEditTarget">🎯 修改目標</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="edit-target">🎯 修改目標</button>
           </div>
 
           <div class="selected-day-banner" id="selectedDayBanner" style="display:none;"></div>
         </div>
 
-        <!-- 飲食紀錄清單 -->
+        <!-- 飲食紀錄明細 -->
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">📝 飲食紀錄清單</h2>
+              <h2 class="card-title">📝 飲食紀錄明細</h2>
               <p class="card-sub" id="logFilterHint">顯示全部近期紀錄</p>
             </div>
-            <button type="button" class="btn btn-soft btn-sm" id="btnToggleManualForm">＋ 手動補記一餐</button>
+            <button type="button" class="btn btn-soft btn-sm" data-action="toggle-manual-form">＋ 手動補記一餐</button>
           </div>
 
           <form class="manual-form" id="manualLogForm" style="display:none;">
             <input type="date" class="form-control" id="manualDate" required />
-            <input type="text" class="form-control" id="manualName" placeholder="餐點名稱（如：雞腿便當）" required />
+            <input type="text" class="form-control" id="manualName" placeholder="餐點名稱（如：雞腿便當）" maxlength="60" required />
             <select class="form-control" id="manualSource">
               <option value="dine_out">外食</option>
               <option value="home">自煮</option>
             </select>
-            <input type="number" class="form-control" id="manualKcal" placeholder="卡路里 (kcal)" min="0" required />
+            <input type="number" class="form-control" id="manualKcal" placeholder="卡路里 (kcal)" min="0" max="10000" required />
             <button type="submit" class="btn btn-primary btn-sm" style="grid-column: 1 / -1;">確認補記這餐</button>
           </form>
 
           <div class="log-list" id="mealLogList"></div>
         </div>
 
-        <!-- 軟體版本與更新（含 iPhone 一鍵更新與主畫面圖示下載） -->
+        <!-- 資料清理與備份管理 -->
+        <div class="card">
+          <div class="card-head" style="margin-bottom:10px;">
+            <div>
+              <h2 class="card-title">🧹 資料清理與備份管理</h2>
+              <p class="card-sub">可一鍵清除範例資料從零開始，或匯出／匯入 JSON 備份</p>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-warn-soft btn-sm" data-action="open-clear-sample">🧹 一鍵清除範例資料（從零開始）</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="export-json">📤 匯出 JSON 備份</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="import-json">📥 匯入 JSON 備份</button>
+            <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+            <button type="button" class="btn btn-danger-soft btn-sm" data-action="reset-default">↺ 還原預設範例資料</button>
+          </div>
+        </div>
+
+        <!-- 軟體版本與更新 -->
         <div class="card version-card">
           <div class="card-head" style="margin-bottom:8px;">
             <div>
               <h2 class="card-title">📱 軟體版本與更新</h2>
               <p class="card-sub">
-                目前版本：<strong id="cardVersionText" style="color:var(--primary);">v1.2.0</strong>
+                目前版本：<strong id="cardVersionText" style="color:var(--primary);">v1.3.0</strong>
                 · 執行模式：<strong id="runModeText">瀏覽器模式</strong>
               </p>
             </div>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <button type="button" class="btn btn-primary btn-sm" id="btnUpdateApp">🔄 更新至最新版（iPhone 重新載入）</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnDownloadIcon">🖼️ 下載主畫面圖示 (apple-touch-icon.png)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="update-app">🔄 更新至最新版（iPhone 重新載入）</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="download-icon">🖼️ 下載主畫面圖示 (apple-touch-icon.png)</button>
           </div>
           <p class="card-sub" style="margin:0;">
-            更新時只清除舊版介面快取並重載，<strong>不會刪除</strong>你儲存的食材、清單與每日熱量紀錄。若使用 GitHub Pages，可將下載的 <code>apple-touch-icon.png</code> 上傳至與 <code>index.html</code> 同目錄以達 100% 原生圖示相容。
+            更新僅清理舊版介面快取並重載，<strong>不會刪除</strong>你儲存的食材、清單與每日熱量紀錄。若使用 GitHub Pages，可將下載的 <code>apple-touch-icon.png</code> 上傳至與 <code>index.html</code> 同目錄以達 100% 原生圖示相容。
           </p>
         </div>
 
-        <!-- 資料備份與還原 -->
-        <div class="card">
-          <div class="card-head" style="margin-bottom:10px;">
-            <div>
-              <h2 class="card-title">💾 資料備份與還原</h2>
-              <p class="card-sub">匯出 JSON 備份檔，或隨時還原個人資料</p>
-            </div>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button type="button" class="btn btn-outline btn-sm" id="btnExportJson">⬇️ 匯出 JSON 備份</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnImportJson">⬆️ 匯入 JSON 還原</button>
-            <input type="file" id="importFileInput" accept="application/json,.json" hidden />
-            <button type="button" class="btn btn-danger-soft btn-sm" id="btnResetDefault">🗑️ 還原預設範例資料</button>
-          </div>
-        </div>
-
         <footer class="app-footer">
-          今天吃什麼 <span id="footerVersion">v1.2.0</span> • 本機優先離線 PWA
+          今天吃什麼 <span id="footerVersion">v1.3.0</span> • 本機優先離線 PWA
         </footer>
       </section>
     </main>
@@ -1099,21 +1160,21 @@
 
   <!-- 3. 底部四分頁導覽列（永駐顯示於 Flex App Shell 底端） -->
   <nav class="bottom-nav" aria-label="主導覽">
-    <button type="button" class="nav-item active" data-tab="decision">
-      <span class="nav-emoji">🧭</span><span>決策路徑</span>
+    <button type="button" class="nav-item active" data-action="switch-tab" data-tab="decision">
+      <span class="nav-emoji">🍽️</span><span>決策路徑</span>
     </button>
-    <button type="button" class="nav-item" data-tab="fridge">
-      <span class="nav-emoji">🥬</span><span>食材食譜</span>
+    <button type="button" class="nav-item" data-action="switch-tab" data-tab="fridge">
+      <span class="nav-emoji">🥬</span><span>食材與食譜</span>
     </button>
-    <button type="button" class="nav-item" data-tab="dineout">
+    <button type="button" class="nav-item" data-action="switch-tab" data-tab="dineout">
       <span class="nav-emoji">🍱</span><span>外食清單</span>
     </button>
-    <button type="button" class="nav-item" data-tab="logs">
+    <button type="button" class="nav-item" data-action="switch-tab" data-tab="logs">
       <span class="nav-emoji">📊</span><span>紀錄與備份</span>
     </button>
   </nav>
 
-  <!-- 彈窗與提示 -->
+  <!-- 客製化彈窗與 Toast 提示 -->
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal-dialog" id="modalDialog"></div>
   </div>
@@ -1124,12 +1185,83 @@
       'use strict';
 
       /* =========================================================
-         軟體版本編號
+         1. 版本常數與全域防禦錯誤捕捉
       ========================================================= */
-      const APP_VERSION = "v1.2.0";
+      const APP_VERSION = "v1.3.0";
+
+      function showToast(msg) {
+        try {
+          const wrap = document.getElementById('toastWrap');
+          if (!wrap) return;
+          const el = document.createElement('div');
+          el.className = 'toast';
+          el.textContent = String(msg ?? '');
+          wrap.appendChild(el);
+          setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transition = 'opacity 0.25s ease';
+            setTimeout(() => el.remove(), 260);
+          }, 2400);
+        } catch (e) {}
+      }
+
+      window.onerror = function () {
+        showToast('發生非預期操作異常，系統已自動攔截保護資料');
+        return true;
+      };
+      window.onunhandledrejection = function () {
+        showToast('背景儲存或操作受限，已自動切換安全模式');
+      };
 
       /* =========================================================
-         1. iOS Standalone 視口高度鎖定（避免底部導覽被推離畫面）
+         2. 基礎防呆工具：escHtml / safeNum / 本機時區日期
+      ========================================================= */
+      function escHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeNum(val, fallback = 0, min = 0, max = 99999) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      // 嚴格採用本機時區格式化 YYYY-MM-DD（絕不使用 toISOString）
+      function getLocalDateStr(dateObj = new Date()) {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getLocalDateOffsetStr(offsetDays) {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() + safeNum(offsetDays, 0, -3650, 3650));
+        return getLocalDateStr(d);
+      }
+
+      function isValidDateStr(s) {
+        return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+      }
+
+      function getLocalTimeStr(dateObj = new Date()) {
+        const d = dateObj instanceof Date ? dateObj : new Date();
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      /* =========================================================
+         3. iOS Standalone 視口高度鎖定（防止虛擬鍵盤與底部位移）
       ========================================================= */
       function syncAppHeight() {
         const tag = document.activeElement ? document.activeElement.tagName : '';
@@ -1148,7 +1280,6 @@
         if (window.navigator && window.navigator.standalone === true) {
           document.documentElement.classList.add('ios-standalone');
         }
-
         const modeEl = document.getElementById('runModeText');
         if (modeEl) {
           modeEl.textContent = isStandalone ? 'iPhone 主畫面獨立模式' : '瀏覽器模式';
@@ -1169,73 +1300,66 @@
       }
 
       /* =========================================================
-         2. 烹調法熱量加成與預設資料（16 食材 / 7 食譜 / 8 外食 / 7 天範例紀錄）
+         4. 烹調法熱量加成與預設範例資料
       ========================================================= */
       const COOKING_METHODS = [
         { id: 'boil', label: '水煮／清蒸', bonus: 0 },
+        { id: 'bake', label: '烘烤／氣炸', bonus: 50 },
+        { id: 'braise', label: '滷煮／紅燒', bonus: 100 },
         { id: 'stirfry', label: '乾煎／快炒', bonus: 120 },
-        { id: 'braise', label: '紅燒／勾芡', bonus: 180 },
-        { id: 'deepfry', label: '油炸', bonus: 250 }
+        { id: 'deepfry', label: '勾芡／油炸', bonus: 250 }
       ];
-
-      function formatDateOffset(offsetDays) {
-        const d = new Date();
-        d.setDate(d.getDate() + offsetDays);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
-      }
 
       function getDefaultData() {
         const sampleLogs = [
-          { id: 'log_s1', date: formatDateOffset(-6), time: '08:30', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425, ts: Date.now() - 6 * 864e5 - 2000 },
-          { id: 'log_s2', date: formatDateOffset(-6), time: '12:20', name: '舒肥雞胸紫米餐盒', source: 'dine_out', restaurant: '健康餐盒', kcal: 540, ts: Date.now() - 6 * 864e5 },
-          { id: 'log_s3', date: formatDateOffset(-6), time: '18:50', name: '香煎鮭魚花椰菜飯', source: 'home', restaurant: '', kcal: 685, ts: Date.now() - 6 * 864e5 + 2000 },
+          { id: 'log_s1', date: getLocalDateOffsetStr(-6), time: '08:30', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425 },
+          { id: 'log_s2', date: getLocalDateOffsetStr(-6), time: '12:20', name: '舒肥雞胸紫米餐盒', source: 'dine_out', restaurant: '健康餐盒', kcal: 540 },
+          { id: 'log_s3', date: getLocalDateOffsetStr(-6), time: '18:50', name: '香煎鮭魚花椰菜飯', source: 'home', restaurant: '', kcal: 675 },
 
-          { id: 'log_s4', date: formatDateOffset(-5), time: '09:10', name: '酪梨鮮蝦歐姆蛋吐司', source: 'dine_out', restaurant: '早午餐', kcal: 520, ts: Date.now() - 5 * 864e5 - 2000 },
-          { id: 'log_s5', date: formatDateOffset(-5), time: '12:40', name: '豚骨叉燒拉麵', source: 'dine_out', restaurant: '拉麵店', kcal: 890, ts: Date.now() - 5 * 864e5 },
-          { id: 'log_s6', date: formatDateOffset(-5), time: '19:15', name: '招牌鍋貼10顆＋酸辣湯', source: 'dine_out', restaurant: '八方雲集', kcal: 860, ts: Date.now() - 5 * 864e5 + 2000 },
+          { id: 'log_s4', date: getLocalDateOffsetStr(-5), time: '09:10', name: '酪梨鮮蝦歐姆蛋吐司', source: 'dine_out', restaurant: '早午餐', kcal: 520 },
+          { id: 'log_s5', date: getLocalDateOffsetStr(-5), time: '12:40', name: '豚骨叉燒拉麵', source: 'dine_out', restaurant: '拉麵店', kcal: 890 },
+          { id: 'log_s6', date: getLocalDateOffsetStr(-5), time: '19:15', name: '招牌鍋貼10顆＋酸辣湯', source: 'dine_out', restaurant: '八方雲集', kcal: 860 },
 
-          { id: 'log_s7', date: formatDateOffset(-4), time: '08:45', name: '炭烤雞胸沙拉＋茶葉蛋', source: 'dine_out', restaurant: '7-ELEVEN', kcal: 350, ts: Date.now() - 4 * 864e5 - 2000 },
-          { id: 'log_s8', date: formatDateOffset(-4), time: '12:15', name: '番茄炒蛋配飯', source: 'home', restaurant: '', kcal: 580, ts: Date.now() - 4 * 864e5 },
-          { id: 'log_s9', date: formatDateOffset(-4), time: '18:40', name: '嫩豆腐鮮菇湯麵', source: 'home', restaurant: '', kcal: 460, ts: Date.now() - 4 * 864e5 + 2000 },
+          { id: 'log_s7', date: getLocalDateOffsetStr(-4), time: '08:45', name: '炭烤雞胸沙拉＋茶葉蛋', source: 'dine_out', restaurant: '7-ELEVEN', kcal: 350 },
+          { id: 'log_s8', date: getLocalDateOffsetStr(-4), time: '12:15', name: '番茄炒蛋配飯', source: 'home', restaurant: '', kcal: 560 },
+          { id: 'log_s9', date: getLocalDateOffsetStr(-4), time: '18:40', name: '嫩豆腐鮮菇湯麵', source: 'home', restaurant: '', kcal: 465 },
 
-          { id: 'log_s10', date: formatDateOffset(-3), time: '08:30', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425, ts: Date.now() - 3 * 864e5 - 2000 },
-          { id: 'log_s11', date: formatDateOffset(-3), time: '12:25', name: '滷雞腿便當', source: 'dine_out', restaurant: '便當店', kcal: 820, ts: Date.now() - 3 * 864e5 },
-          { id: 'log_s12', date: formatDateOffset(-3), time: '19:00', name: '蔥爆豬肉片丼', source: 'home', restaurant: '', kcal: 760, ts: Date.now() - 3 * 864e5 + 2000 },
+          { id: 'log_s10', date: getLocalDateOffsetStr(-3), time: '08:30', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425 },
+          { id: 'log_s11', date: getLocalDateOffsetStr(-3), time: '12:25', name: '滷雞腿便當', source: 'dine_out', restaurant: '便當店', kcal: 820 },
+          { id: 'log_s12', date: getLocalDateOffsetStr(-3), time: '19:00', name: '蔥爆豬肉片丼', source: 'home', restaurant: '', kcal: 735 },
 
-          { id: 'log_s13', date: formatDateOffset(-2), time: '09:00', name: '嫩煎雞腿堡去醬＋無糖綠', source: 'dine_out', restaurant: '麥當勞', kcal: 360, ts: Date.now() - 2 * 864e5 - 2000 },
-          { id: 'log_s14', date: formatDateOffset(-2), time: '12:30', name: '清燉牛肉麵', source: 'dine_out', restaurant: '牛肉麵店', kcal: 680, ts: Date.now() - 2 * 864e5 },
-          { id: 'log_s15', date: formatDateOffset(-2), time: '18:45', name: '高麗菜炒蛋麵', source: 'home', restaurant: '', kcal: 575, ts: Date.now() - 2 * 864e5 + 2000 },
+          { id: 'log_s13', date: getLocalDateOffsetStr(-2), time: '09:00', name: '嫩煎雞腿堡去醬＋無糖綠', source: 'dine_out', restaurant: '麥當勞', kcal: 360 },
+          { id: 'log_s14', date: getLocalDateOffsetStr(-2), time: '12:30', name: '清燉牛肉麵', source: 'dine_out', restaurant: '牛肉麵店', kcal: 680 },
+          { id: 'log_s15', date: getLocalDateOffsetStr(-2), time: '18:45', name: '高麗菜炒蛋麵', source: 'home', restaurant: '', kcal: 565 },
 
-          { id: 'log_s16', date: formatDateOffset(-1), time: '08:40', name: '炭烤雞胸沙拉＋茶葉蛋', source: 'dine_out', restaurant: '7-ELEVEN', kcal: 350, ts: Date.now() - 1 * 864e5 - 2000 },
-          { id: 'log_s17', date: formatDateOffset(-1), time: '12:15', name: '舒肥雞胸溫沙拉', source: 'home', restaurant: '', kcal: 290, ts: Date.now() - 1 * 864e5 },
-          { id: 'log_s18', date: formatDateOffset(-1), time: '18:55', name: '香煎鮭魚花椰菜飯', source: 'home', restaurant: '', kcal: 685, ts: Date.now() - 1 * 864e5 + 2000 },
+          { id: 'log_s16', date: getLocalDateOffsetStr(-1), time: '08:40', name: '炭烤雞胸沙拉＋茶葉蛋', source: 'dine_out', restaurant: '7-ELEVEN', kcal: 350 },
+          { id: 'log_s17', date: getLocalDateOffsetStr(-1), time: '12:15', name: '舒肥雞胸溫沙拉', source: 'home', restaurant: '', kcal: 295 },
+          { id: 'log_s18', date: getLocalDateOffsetStr(-1), time: '18:55', name: '香煎鮭魚花椰菜飯', source: 'home', restaurant: '', kcal: 675 },
 
-          { id: 'log_s19', date: formatDateOffset(0), time: '08:35', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425, ts: Date.now() - 18000000 },
-          { id: 'log_s20', date: formatDateOffset(0), time: '12:20', name: '舒肥雞胸紫米餐盒', source: 'dine_out', restaurant: '健康餐盒', kcal: 540, ts: Date.now() - 7200000 }
+          { id: 'log_s19', date: getLocalDateOffsetStr(0), time: '08:35', name: '地瓜雞胸輕食餐', source: 'home', restaurant: '', kcal: 425 },
+          { id: 'log_s20', date: getLocalDateOffsetStr(0), time: '12:20', name: '舒肥雞胸紫米餐盒', source: 'dine_out', restaurant: '健康餐盒', kcal: 540 }
         ];
 
         return {
+          meta: { initialized: true, version: APP_VERSION },
           settings: { dailyKcalTarget: 1800 },
           ingredients: [
-            { id: 'ing_chicken', name: '雞胸肉', kcal: 165, unit: '150g', inStock: true },
-            { id: 'ing_egg', name: '雞蛋', kcal: 75, unit: '1 顆', inStock: true },
-            { id: 'ing_tomato', name: '番茄', kcal: 30, unit: '1 顆', inStock: true },
-            { id: 'ing_lettuce', name: '生菜', kcal: 20, unit: '100g', inStock: true },
-            { id: 'ing_broccoli', name: '花椰菜', kcal: 35, unit: '100g', inStock: true },
-            { id: 'ing_white_rice', name: '白米', kcal: 280, unit: '1 碗', inStock: true },
-            { id: 'ing_brown_rice', name: '糙米', kcal: 250, unit: '1 碗', inStock: true },
-            { id: 'ing_salmon', name: '鮭魚', kcal: 280, unit: '130g', inStock: true },
-            { id: 'ing_tofu', name: '豆腐', kcal: 120, unit: '半盒', inStock: true },
-            { id: 'ing_pork', name: '豬肉片', kcal: 310, unit: '120g', inStock: true },
-            { id: 'ing_onion', name: '洋蔥', kcal: 40, unit: '半顆', inStock: true },
-            { id: 'ing_cabbage', name: '高麗菜', kcal: 30, unit: '120g', inStock: true },
-            { id: 'ing_scallion', name: '青蔥', kcal: 10, unit: '1 支', inStock: true },
-            { id: 'ing_mushroom', name: '杏鮑菇', kcal: 40, unit: '100g', inStock: true },
-            { id: 'ing_noodle', name: '麵條', kcal: 270, unit: '1 份', inStock: true },
-            { id: 'ing_sweet_potato', name: '地瓜', kcal: 210, unit: '1 條', inStock: true }
+            { id: 'ing_chicken', name: '雞胸肉', kcalPer100g: 110, inStock: true },
+            { id: 'ing_egg', name: '雞蛋', kcalPer100g: 145, inStock: true },
+            { id: 'ing_tomato', name: '番茄', kcalPer100g: 20, inStock: true },
+            { id: 'ing_lettuce', name: '生菜', kcalPer100g: 15, inStock: true },
+            { id: 'ing_broccoli', name: '花椰菜', kcalPer100g: 34, inStock: true },
+            { id: 'ing_white_rice', name: '白米飯', kcalPer100g: 140, inStock: true },
+            { id: 'ing_brown_rice', name: '糙米飯', kcalPer100g: 125, inStock: true },
+            { id: 'ing_salmon', name: '鮭魚', kcalPer100g: 208, inStock: true },
+            { id: 'ing_tofu', name: '嫩豆腐', kcalPer100g: 62, inStock: true },
+            { id: 'ing_pork', name: '豬肉片', kcalPer100g: 240, inStock: true },
+            { id: 'ing_onion', name: '洋蔥', kcalPer100g: 40, inStock: true },
+            { id: 'ing_cabbage', name: '高麗菜', kcalPer100g: 25, inStock: true },
+            { id: 'ing_scallion', name: '青蔥', kcalPer100g: 32, inStock: true },
+            { id: 'ing_mushroom', name: '杏鮑菇', kcalPer100g: 38, inStock: true },
+            { id: 'ing_noodle', name: '熟麵條', kcalPer100g: 135, inStock: true },
+            { id: 'ing_sweet_potato', name: '地瓜', kcalPer100g: 120, inStock: true }
           ],
           recipes: [
             {
@@ -1243,10 +1367,10 @@
               name: '舒肥雞胸溫沙拉',
               cookingMethod: 'boil',
               items: [
-                { ingredientId: 'ing_chicken', qty: 1 },
-                { ingredientId: 'ing_lettuce', qty: 1 },
-                { ingredientId: 'ing_tomato', qty: 1 },
-                { ingredientId: 'ing_egg', qty: 1 }
+                { ingredientId: 'ing_chicken', grams: 150 },
+                { ingredientId: 'ing_lettuce', grams: 100 },
+                { ingredientId: 'ing_tomato', grams: 120 },
+                { ingredientId: 'ing_egg', grams: 60 }
               ],
               tags: { temp: 'cold', style: 'light', staple: 'other', speed: 'fast' }
             },
@@ -1255,9 +1379,9 @@
               name: '番茄炒蛋配飯',
               cookingMethod: 'stirfry',
               items: [
-                { ingredientId: 'ing_tomato', qty: 1 },
-                { ingredientId: 'ing_egg', qty: 2 },
-                { ingredientId: 'ing_white_rice', qty: 1 }
+                { ingredientId: 'ing_tomato', grams: 150 },
+                { ingredientId: 'ing_egg', grams: 110 },
+                { ingredientId: 'ing_white_rice', grams: 180 }
               ],
               tags: { temp: 'hot', style: 'light', staple: 'rice', speed: 'fast' }
             },
@@ -1266,9 +1390,9 @@
               name: '香煎鮭魚花椰菜飯',
               cookingMethod: 'stirfry',
               items: [
-                { ingredientId: 'ing_salmon', qty: 1 },
-                { ingredientId: 'ing_broccoli', qty: 1 },
-                { ingredientId: 'ing_brown_rice', qty: 1 }
+                { ingredientId: 'ing_salmon', grams: 140 },
+                { ingredientId: 'ing_broccoli', grams: 120 },
+                { ingredientId: 'ing_brown_rice', grams: 180 }
               ],
               tags: { temp: 'hot', style: 'light', staple: 'rice', speed: 'slow' }
             },
@@ -1277,10 +1401,10 @@
               name: '蔥爆豬肉片丼',
               cookingMethod: 'stirfry',
               items: [
-                { ingredientId: 'ing_pork', qty: 1 },
-                { ingredientId: 'ing_onion', qty: 1 },
-                { ingredientId: 'ing_scallion', qty: 1 },
-                { ingredientId: 'ing_white_rice', qty: 1 }
+                { ingredientId: 'ing_pork', grams: 130 },
+                { ingredientId: 'ing_onion', grams: 80 },
+                { ingredientId: 'ing_scallion', grams: 30 },
+                { ingredientId: 'ing_white_rice', grams: 185 }
               ],
               tags: { temp: 'hot', style: 'rich', staple: 'rice', speed: 'fast' }
             },
@@ -1289,10 +1413,10 @@
               name: '嫩豆腐鮮菇湯麵',
               cookingMethod: 'boil',
               items: [
-                { ingredientId: 'ing_tofu', qty: 1 },
-                { ingredientId: 'ing_mushroom', qty: 1 },
-                { ingredientId: 'ing_cabbage', qty: 1 },
-                { ingredientId: 'ing_noodle', qty: 1 }
+                { ingredientId: 'ing_tofu', grams: 150 },
+                { ingredientId: 'ing_mushroom', grams: 100 },
+                { ingredientId: 'ing_cabbage', grams: 100 },
+                { ingredientId: 'ing_noodle', grams: 230 }
               ],
               tags: { temp: 'hot', style: 'light', staple: 'other', speed: 'fast' }
             },
@@ -1301,9 +1425,9 @@
               name: '地瓜雞胸輕食餐',
               cookingMethod: 'boil',
               items: [
-                { ingredientId: 'ing_sweet_potato', qty: 1 },
-                { ingredientId: 'ing_chicken', qty: 1 },
-                { ingredientId: 'ing_broccoli', qty: 1 }
+                { ingredientId: 'ing_sweet_potato', grams: 180 },
+                { ingredientId: 'ing_chicken', grams: 150 },
+                { ingredientId: 'ing_broccoli', grams: 120 }
               ],
               tags: { temp: 'cold', style: 'light', staple: 'other', speed: 'fast' }
             },
@@ -1312,14 +1436,14 @@
               name: '高麗菜炒蛋麵',
               cookingMethod: 'stirfry',
               items: [
-                { ingredientId: 'ing_cabbage', qty: 1 },
-                { ingredientId: 'ing_egg', qty: 2 },
-                { ingredientId: 'ing_noodle', qty: 1 }
+                { ingredientId: 'ing_cabbage', grams: 120 },
+                { ingredientId: 'ing_egg', grams: 110 },
+                { ingredientId: 'ing_noodle', grams: 190 }
               ],
               tags: { temp: 'hot', style: 'rich', staple: 'other', speed: 'fast' }
             }
           ],
-          dineOut: [
+          dineout: [
             {
               id: 'dine_1', restaurant: '7-ELEVEN', name: '炭烤雞胸沙拉＋茶葉蛋',
               kcal: 350, confidence: 'official',
@@ -1361,12 +1485,100 @@
               tags: { temp: 'cold', style: 'light', staple: 'other', speed: 'slow' }
             }
           ],
-          mealLogs: sampleLogs
+          logs: sampleLogs
         };
       }
 
       /* =========================================================
-         3. 本機持久化：IndexedDB (MealDeciderPWA_DB) + localStorage 降級
+         5. 資料清洗與結構驗證 sanitizeState(raw)
+      ========================================================= */
+      function sanitizeTags(t) {
+        const src = t && typeof t === 'object' ? t : {};
+        return {
+          temp: src.temp === 'cold' ? 'cold' : 'hot',
+          style: src.style === 'rich' ? 'rich' : 'light',
+          staple: src.staple === 'rice' ? 'rice' : 'other',
+          speed: src.speed === 'slow' ? 'slow' : 'fast'
+        };
+      }
+
+      function sanitizeState(raw) {
+        if (!raw || typeof raw !== 'object') return getDefaultData();
+
+        // 兼容舊版 v1.1 / v1.2 欄位名稱 (dineOut / mealLogs)
+        const rawIngredients = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+        const rawRecipes = Array.isArray(raw.recipes) ? raw.recipes : [];
+        const rawDineout = Array.isArray(raw.dineout) ? raw.dineout : (Array.isArray(raw.dineOut) ? raw.dineOut : []);
+        const rawLogs = Array.isArray(raw.logs) ? raw.logs : (Array.isArray(raw.mealLogs) ? raw.mealLogs : []);
+
+        const ingredients = rawIngredients
+          .filter((i) => i && typeof i === 'object' && String(i.name || '').trim())
+          .map((i) => ({
+            id: String(i.id || uid('ing')),
+            name: String(i.name).trim().slice(0, 40),
+            kcalPer100g: Math.round(safeNum(i.kcalPer100g ?? i.kcal, 100, 0, 2000)),
+            inStock: Boolean(i.inStock)
+          }));
+
+        const validMethodIds = new Set(COOKING_METHODS.map((m) => m.id));
+        const recipes = rawRecipes
+          .filter((r) => r && typeof r === 'object' && String(r.name || '').trim())
+          .map((r) => ({
+            id: String(r.id || uid('rec')),
+            name: String(r.name).trim().slice(0, 50),
+            cookingMethod: validMethodIds.has(r.cookingMethod) ? r.cookingMethod : 'boil',
+            items: Array.isArray(r.items)
+              ? r.items
+                  .filter((it) => it && typeof it === 'object' && it.ingredientId)
+                  .map((it) => ({
+                    ingredientId: String(it.ingredientId),
+                    grams: Math.round(safeNum(it.grams ?? (safeNum(it.qty, 1, 0.1, 20) * 100), 100, 1, 3000))
+                  }))
+              : [],
+            tags: sanitizeTags(r.tags)
+          }));
+
+        const dineout = rawDineout
+          .filter((d) => d && typeof d === 'object' && String(d.name || '').trim())
+          .map((d) => ({
+            id: String(d.id || uid('dine')),
+            restaurant: String(d.restaurant || '未分類餐廳').trim().slice(0, 40),
+            name: String(d.name).trim().slice(0, 50),
+            kcal: Math.round(safeNum(d.kcal, 500, 0, 10000)),
+            confidence: d.confidence === 'official' ? 'official' : 'estimated',
+            tags: sanitizeTags(d.tags)
+          }));
+
+        const logs = rawLogs
+          .filter((l) => l && typeof l === 'object' && String(l.name || '').trim())
+          .map((l) => ({
+            id: String(l.id || uid('log')),
+            date: isValidDateStr(l.date) ? l.date : getLocalDateStr(),
+            time: typeof l.time === 'string' && /^\d{2}:\d{2}$/.test(l.time) ? l.time : '12:00',
+            name: String(l.name).trim().slice(0, 60),
+            source: l.source === 'home' ? 'home' : 'dine_out',
+            restaurant: String(l.restaurant || '').trim().slice(0, 40),
+            kcal: Math.round(safeNum(l.kcal, 0, 0, 10000))
+          }));
+
+        return {
+          meta: {
+            initialized: true,
+            version: APP_VERSION
+          },
+          settings: {
+            dailyKcalTarget: Math.round(safeNum(raw.settings?.dailyKcalTarget, 1800, 500, 8000))
+          },
+          ingredients,
+          recipes,
+          dineout,
+          logs
+        };
+      }
+
+      /* =========================================================
+         6. 強化版儲存層：IndexedDB → localStorage → 記憶體三級降級
+            關鍵修復：以 meta.initialized = true 防止清空資料後重整自動復活
       ========================================================= */
       const DB_NAME = 'MealDeciderPWA_DB';
       const DB_VERSION = 1;
@@ -1375,63 +1587,122 @@
 
       const Storage = {
         db: null,
+        mode: 'memory',
+        memoryCache: null,
+
         async init() {
           try {
-            if (!('indexedDB' in window)) throw new Error('no idb');
+            if (!('indexedDB' in window)) throw new Error('IndexedDB unavailable');
             this.db = await new Promise((resolve, reject) => {
+              let settled = false;
+              const timer = setTimeout(() => {
+                if (!settled) { settled = true; reject(new Error('IDB timeout')); }
+              }, 2000);
+
               const req = indexedDB.open(DB_NAME, DB_VERSION);
               req.onupgradeneeded = (e) => {
-                const db = e.target.result;
-                if (!db.objectStoreNames.contains(STORE_NAME)) {
-                  db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-                }
+                try {
+                  const db = e.target.result;
+                  if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+                  }
+                } catch (err) {}
               };
-              req.onsuccess = () => resolve(req.result);
-              req.onerror = () => reject(req.error);
+              req.onblocked = () => {
+                if (!settled) { settled = true; clearTimeout(timer); reject(new Error('IDB blocked')); }
+              };
+              req.onsuccess = () => {
+                if (!settled) { settled = true; clearTimeout(timer); resolve(req.result); }
+              };
+              req.onerror = () => {
+                if (!settled) { settled = true; clearTimeout(timer); reject(req.error); }
+              };
             });
-          } catch {
+            this.mode = 'idb';
+          } catch (e) {
             this.db = null;
+            try {
+              const probe = '__meal_probe__';
+              localStorage.setItem(probe, '1');
+              localStorage.removeItem(probe);
+              this.mode = 'ls';
+            } catch (e2) {
+              this.mode = 'memory';
+              showToast('目前處於受限瀏覽環境，資料僅暫存於記憶體');
+            }
           }
         },
+
         async load() {
+          let raw = null;
           if (this.db) {
             try {
               const rec = await new Promise((resolve, reject) => {
                 const tx = this.db.transaction(STORE_NAME, 'readonly');
+                tx.onabort = () => reject(tx.error);
+                tx.onerror = () => reject(tx.error);
                 const req = tx.objectStore(STORE_NAME).get('root');
                 req.onsuccess = () => resolve(req.result);
                 req.onerror = () => reject(req.error);
               });
-              if (rec && rec.data) return rec.data;
-            } catch {}
+              if (rec && rec.data && typeof rec.data === 'object') raw = rec.data;
+            } catch (e) {}
           }
-          try {
-            const raw = localStorage.getItem(LS_KEY);
-            if (raw) return JSON.parse(raw);
-          } catch {}
-          const def = getDefaultData();
-          await this.save(def);
-          return def;
+
+          if (!raw) {
+            try {
+              const lsStr = localStorage.getItem(LS_KEY);
+              if (lsStr) raw = JSON.parse(lsStr);
+            } catch (e) {}
+          }
+
+          if (!raw && this.memoryCache) raw = this.memoryCache;
+
+          // 僅當完全沒有任何紀錄且尚未 initialized 時，才寫入預設範例資料
+          if (!raw || (raw.meta && raw.meta.initialized === false)) {
+            const def = getDefaultData();
+            await this.save(def);
+            return def;
+          }
+
+          // 若 raw 存在（即使所有陣列皆為空，只要 meta.initialized === true 或舊版已存檔），保留其狀態不自動復活範例
+          const clean = sanitizeState(raw);
+          return clean;
         },
+
         async save(data) {
+          const payload = sanitizeState(data);
+          payload.meta.initialized = true;
+          this.memoryCache = payload;
+
+          let savedIdb = false;
           if (this.db) {
             try {
               await new Promise((resolve, reject) => {
                 const tx = this.db.transaction(STORE_NAME, 'readwrite');
-                tx.objectStore(STORE_NAME).put({ key: 'root', data });
                 tx.oncomplete = () => resolve();
+                tx.onabort = () => reject(tx.error);
                 tx.onerror = () => reject(tx.error);
+                tx.objectStore(STORE_NAME).put({ key: 'root', data: payload });
               });
-            } catch {}
+              savedIdb = true;
+            } catch (e) {
+              savedIdb = false;
+            }
           }
+
           try {
-            localStorage.setItem(LS_KEY, JSON.stringify(data));
-          } catch {}
+            localStorage.setItem(LS_KEY, JSON.stringify(payload));
+          } catch (e) {
+            if (!savedIdb) {
+              showToast('本機儲存空間受限，變更暫存於記憶體');
+            }
+          }
         }
       };
 
       /* =========================================================
-         4. 應用狀態與工具函式
+         7. 應用狀態與核心計算（含孤兒食材參照防護）
       ========================================================= */
       const state = {
         activeTab: 'decision',
@@ -1440,54 +1711,40 @@
         allowMissing1: false,
         decisionPath: [],
         randomPickId: null,
+        dineOutQuery: '',
         chartDays: 7,
         selectedDate: null
       };
 
-      function esc(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-      }
-
-      function uid(prefix) {
-        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      }
-
-      function showToast(msg) {
-        const wrap = document.getElementById('toastWrap');
-        const el = document.createElement('div');
-        el.className = 'toast';
-        el.textContent = msg;
-        wrap.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transition = 'opacity 0.25s ease';
-          setTimeout(() => el.remove(), 260);
-        }, 2200);
-      }
-
       function evaluateRecipe(rec) {
-        const map = new Map(state.data.ingredients.map((i) => [i.id, i]));
+        const ingMap = new Map(state.data.ingredients.map((i) => [i.id, i]));
         let ingKcal = 0;
         const missing = [];
         const parts = [];
+        let orphanCount = 0;
+
         (rec.items || []).forEach((it) => {
-          const ing = map.get(it.ingredientId);
-          if (!ing) return;
-          const q = Number(it.qty) || 1;
-          ingKcal += Math.round(ing.kcal * q);
-          parts.push(`${ing.name}${q !== 1 ? `×${q}` : ''}`);
+          const ing = ingMap.get(it.ingredientId);
+          if (!ing) {
+            orphanCount++;
+            return;
+          }
+          const g = safeNum(it.grams, 100, 1, 3000);
+          ingKcal += Math.round((safeNum(ing.kcalPer100g, 0, 0, 2000) * g) / 100);
+          parts.push(`${ing.name} ${g}g`);
           if (!ing.inStock) missing.push(ing.name);
         });
-        const m = COOKING_METHODS.find((x) => x.id === rec.cookingMethod) || COOKING_METHODS[0];
+
+        const method = COOKING_METHODS.find((m) => m.id === rec.cookingMethod) || COOKING_METHODS[0];
+        const totalKcal = Math.max(0, Math.round(ingKcal + method.bonus));
         return {
-          ingKcal,
-          methodLabel: m.label,
-          methodBonus: m.bonus,
-          totalKcal: ingKcal + m.bonus,
+          ingKcal: Math.round(ingKcal),
+          methodLabel: method.label,
+          methodBonus: method.bonus,
+          totalKcal,
           missing,
-          detail: parts.join('、')
+          orphanCount,
+          detail: parts.length > 0 ? parts.join('、') : '尚未設定有效食材'
         };
       }
 
@@ -1507,28 +1764,28 @@
             kcalNote: `食材 ${ev.ingKcal} + ${ev.methodLabel} ${ev.methodBonus}`,
             detail: ev.detail,
             missing: ev.missing,
-            tags: rec.tags || {}
+            tags: sanitizeTags(rec.tags)
           });
         });
 
-        state.data.dineOut.forEach((d) => {
+        state.data.dineout.forEach((d) => {
           pool.push({
             id: d.id,
             source: 'dine_out',
             name: d.name,
             restaurant: d.restaurant,
-            kcal: Number(d.kcal) || 0,
-            kcalNote: d.confidence === 'official' ? '官方標示' : '估算值 ±100',
+            kcal: Math.round(safeNum(d.kcal, 0, 0, 10000)),
+            kcalNote: d.confidence === 'official' ? '官方標示' : '手動估計',
             detail: d.restaurant,
             missing: [],
-            tags: d.tags || {}
+            tags: sanitizeTags(d.tags)
           });
         });
         return pool;
       }
 
       /* =========================================================
-         5. 動態二元決策引擎（6 維度自動跳題、最接近 50/50 切分）
+         8. 動態二元決策引擎（防死胡同、防無窮迴圈、自動路徑校驗）
       ========================================================= */
       const DIMENSIONS = [
         {
@@ -1539,25 +1796,11 @@
           test: (c) => c.source
         },
         {
-          id: 'temp', short: '熱食／輕食',
-          question: '想吃熱騰騰的熱食，還是輕食冷食？',
-          left: { val: 'hot', label: '熱食暖胃', desc: '現煮飯麵、熱湯或便當' },
-          right: { val: 'cold', label: '輕食冷食', desc: '溫沙拉、地瓜餐或爽口早午餐' },
-          test: (c) => (c.tags.temp === 'cold' ? 'cold' : 'hot')
-        },
-        {
-          id: 'kcal', short: '熱量控制',
-          question: '這餐要控制熱量（≤ 550 kcal），還是不限熱量？',
-          left: { val: 'low', label: '控制熱量 ≤ 550 kcal', desc: '輕盈無負擔，輕鬆控卡' },
+          id: 'kcal', short: '熱量上限',
+          question: '這餐要控制熱量（< 600 kcal），還是不限熱量？',
+          left: { val: 'low', label: '控制熱量 < 600 kcal', desc: '輕盈無負擔，輕鬆控卡' },
           right: { val: 'any', label: '不限熱量', desc: '份量飽足，補充能量' },
-          test: (c) => (c.kcal <= 550 ? 'low' : 'any')
-        },
-        {
-          id: 'style', short: '口味偏好',
-          question: '偏向清爽低油，還是濃郁飽足？',
-          left: { val: 'light', label: '清爽低油', desc: '原型食材、少油無負擔' },
-          right: { val: 'rich', label: '濃郁飽足', desc: '鹹香夠味、療癒滿足' },
-          test: (c) => (c.tags.style === 'rich' ? 'rich' : 'light')
+          test: (c) => (c.kcal < 600 ? 'low' : 'any')
         },
         {
           id: 'staple', short: '主食類型',
@@ -1567,7 +1810,21 @@
           test: (c) => (c.tags.staple === 'rice' ? 'rice' : 'other')
         },
         {
-          id: 'speed', short: '準備時間',
+          id: 'temp', short: '熱食／冷食',
+          question: '想吃熱騰騰的熱食，還是輕食冷食？',
+          left: { val: 'hot', label: '熱食暖胃', desc: '現煮飯麵、熱湯或便當' },
+          right: { val: 'cold', label: '輕食冷食', desc: '溫沙拉、地瓜餐或爽口早午餐' },
+          test: (c) => (c.tags.temp === 'cold' ? 'cold' : 'hot')
+        },
+        {
+          id: 'style', short: '口味濃淡',
+          question: '偏向清爽低油，還是濃郁飽足？',
+          left: { val: 'light', label: '清爽低油', desc: '原型食材、少油無負擔' },
+          right: { val: 'rich', label: '濃郁飽足', desc: '鹹香夠味、療癒滿足' },
+          test: (c) => (c.tags.style === 'rich' ? 'rich' : 'light')
+        },
+        {
+          id: 'speed', short: '快速料理',
           question: '想快速 15 分鐘內搞定，還是慢慢煮／不限時間？',
           left: { val: 'fast', label: '快速 ≤ 15 分鐘', desc: '快手料理或免久候外食' },
           right: { val: 'slow', label: '慢慢煮／不限', desc: '花點時間好好享受一餐' },
@@ -1575,23 +1832,39 @@
         }
       ];
 
-      function getPoolAtPath(path) {
+      function validateAndComputePath() {
         let pool = buildCandidates();
-        path.forEach((step) => {
+        const validPath = [];
+        const usedDims = new Set();
+
+        for (const step of state.decisionPath) {
+          if (validPath.length >= DIMENSIONS.length) break;
+          if (!step || usedDims.has(step.dimId)) break;
           const dim = DIMENSIONS.find((d) => d.id === step.dimId);
-          if (dim) pool = pool.filter((c) => dim.test(c) === step.val);
-        });
+          if (!dim) break;
+          const nextPool = pool.filter((c) => dim.test(c) === step.val);
+          if (nextPool.length === 0) break;
+          usedDims.add(dim.id);
+          validPath.push({ ...step, cnt: nextPool.length });
+          pool = nextPool;
+        }
+        state.decisionPath = validPath;
         return pool;
       }
 
       function pickNextQuestion(pool, askedIds) {
-        if (pool.length <= 2) return null;
+        if (!Array.isArray(pool) || pool.length <= 2) return null;
+        if (askedIds.size >= DIMENSIONS.length) return null;
+
         let best = null;
         let bestDiff = Infinity;
         for (const dim of DIMENSIONS) {
           if (askedIds.has(dim.id)) continue;
           let l = 0, r = 0;
-          pool.forEach((c) => (dim.test(c) === dim.left.val ? l++ : r++));
+          for (const c of pool) {
+            if (dim.test(c) === dim.left.val) l++;
+            else r++;
+          }
           if (l === 0 || r === 0) continue;
           const diff = Math.abs(l - r);
           if (diff < bestDiff) {
@@ -1603,18 +1876,18 @@
       }
 
       /* =========================================================
-         6. 渲染函式
+         9. 介面渲染函式（全面使用 data-action 事件委派，零 inline onclick）
       ========================================================= */
       function renderHeader() {
         document.getElementById('headerVersion').textContent = APP_VERSION;
         document.getElementById('cardVersionText').textContent = APP_VERSION;
         document.getElementById('footerVersion').textContent = APP_VERSION;
 
-        const today = formatDateOffset(0);
-        const target = Number(state.data.settings?.dailyKcalTarget) || 1800;
-        const todaySum = state.data.mealLogs
+        const today = getLocalDateStr();
+        const target = safeNum(state.data.settings?.dailyKcalTarget, 1800, 500, 8000);
+        const todaySum = state.data.logs
           .filter((l) => l.date === today)
-          .reduce((s, l) => s + (Number(l.kcal) || 0), 0);
+          .reduce((s, l) => s + safeNum(l.kcal, 0, 0, 10000), 0);
 
         const badge = document.getElementById('headerTodayBadge');
         badge.textContent = `今日 ${todaySum} kcal`;
@@ -1626,19 +1899,19 @@
           <article class="meal-card ${highlight ? 'picked' : ''}">
             <div>
               <div class="meal-top" style="margin-bottom:6px;">
-                <h4 class="meal-name">${esc(c.name)}</h4>
+                <h4 class="meal-name">${escHtml(c.name)}</h4>
                 <span class="badge badge-kcal">${c.kcal} kcal</span>
               </div>
               <div class="meta-row" style="margin-bottom:6px;">
                 ${c.source === 'home'
                   ? `<span class="badge badge-home">自煮</span>`
-                  : `<span class="badge badge-dine">外食・${esc(c.restaurant)}</span>`}
-                <span class="badge badge-tag">${esc(c.kcalNote)}</span>
-                ${c.missing.length > 0 ? `<span class="badge badge-warn">缺：${esc(c.missing.join('、'))}</span>` : ''}
+                  : `<span class="badge badge-dine">外食・${escHtml(c.restaurant)}</span>`}
+                <span class="badge badge-tag">${escHtml(c.kcalNote)}</span>
+                ${c.missing.length > 0 ? `<span class="badge badge-warn">缺：${escHtml(c.missing.join('、'))}</span>` : ''}
               </div>
-              ${c.source === 'home' ? `<div class="meal-desc">食材：${esc(c.detail)}</div>` : ''}
+              ${c.source === 'home' ? `<div class="meal-desc">食材：${escHtml(c.detail)}</div>` : ''}
             </div>
-            <button type="button" class="btn btn-primary btn-sm" data-choose-meal="${c.id}" style="width:100%;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="choose-meal" data-id="${escHtml(c.id)}" style="width:100%;">
               ✅ 就決定吃這道！
             </button>
           </article>
@@ -1647,44 +1920,52 @@
 
       function renderDecisionTab() {
         const basePool = buildCandidates();
-        const curPool = getPoolAtPath(state.decisionPath);
+        const curPool = validateAndComputePath();
         const asked = new Set(state.decisionPath.map((s) => s.dimId));
         const nextQ = pickNextQuestion(curPool, asked);
 
+        const randomBtn = document.getElementById('btnRandomMeal');
+        if (randomBtn) randomBtn.disabled = curPool.length === 0;
+
         // 路徑圖
         const track = document.getElementById('flowchartTrack');
-        let html = `
-          <button type="button" class="flow-node ${state.decisionPath.length === 0 ? 'current' : ''}" data-rollback="-1">
+        let trackHtml = `
+          <button type="button" class="flow-node ${state.decisionPath.length === 0 ? 'current' : ''}" data-action="rollback-path" data-idx="-1">
             <span class="flow-node-step">起點</span>
             <span class="flow-node-val">全部候選</span>
             <span class="flow-node-cnt">${basePool.length} 道</span>
           </button>
         `;
         state.decisionPath.forEach((step, idx) => {
-          html += `
+          trackHtml += `
             <span class="flow-arrow">→</span>
-            <button type="button" class="flow-node ${idx === state.decisionPath.length - 1 ? 'current' : ''}" data-rollback="${idx}">
+            <button type="button" class="flow-node ${idx === state.decisionPath.length - 1 ? 'current' : ''}" data-action="rollback-path" data-idx="${idx}">
               <span class="flow-node-step">第 ${idx + 1} 步</span>
-              <span class="flow-node-val">${esc(step.label)}</span>
+              <span class="flow-node-val">${escHtml(step.label)}</span>
               <span class="flow-node-cnt">剩 ${step.cnt} 道</span>
             </button>
           `;
         });
-        track.innerHTML = html;
+        track.innerHTML = trackHtml;
 
         // 問答卡
         const qa = document.getElementById('qaCard');
         if (curPool.length === 0) {
           qa.innerHTML = `
-            <span class="badge badge-warn">無符合餐點</span>
-            <h3 class="qa-question">目前條件下沒有符合的餐點</h3>
-            <p class="card-sub">請開啟「允許缺 1 樣食材」、點擊「重新開始」或至食材頁補充庫存。</p>
+            <span class="badge badge-warn">目前沒有候選餐點</span>
+            <h3 class="qa-question">清單為空，或現有食材不足以製作食譜</h3>
+            <p class="card-sub" style="margin-bottom:12px;">你可以前往新增自煮食譜與外食清單，或先載入預設範例資料體驗。</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" data-action="switch-tab" data-tab="fridge">🥬 去新增食材／食譜</button>
+              <button type="button" class="btn btn-accent btn-sm" data-action="switch-tab" data-tab="dineout">🍱 去新增外食</button>
+              <button type="button" class="btn btn-outline btn-sm" data-action="reset-default">↺ 還原預設範例</button>
+            </div>
           `;
         } else if (state.randomPickId) {
           const picked = curPool.find((c) => c.id === state.randomPickId) || curPool[0];
           qa.innerHTML = `
             <span class="badge badge-dine">🎲 隨機抽籤結果</span>
-            <h3 class="qa-question">這餐就交給命運決定：${esc(picked.name)}</h3>
+            <h3 class="qa-question">這餐就交給命運決定：${escHtml(picked.name)}</h3>
             ${renderMealCardHtml(picked, true)}
           `;
         } else if (!nextQ) {
@@ -1696,20 +1977,20 @@
         } else {
           const { dim, l, r } = nextQ;
           qa.innerHTML = `
-            <span class="badge badge-home">第 ${state.decisionPath.length + 1} 題 · ${esc(dim.short)}</span>
-            <h3 class="qa-question">${esc(dim.question)}</h3>
+            <span class="badge badge-home">第 ${state.decisionPath.length + 1} 題 · ${escHtml(dim.short)}</span>
+            <h3 class="qa-question">${escHtml(dim.question)}</h3>
             <div class="binary-grid">
-              <button type="button" class="binary-btn" data-dim="${dim.id}" data-val="${dim.left.val}" data-label="${esc(dim.left.label)}">
+              <button type="button" class="binary-btn" data-action="answer-dim" data-dim="${escHtml(dim.id)}" data-val="${escHtml(dim.left.val)}" data-label="${escHtml(dim.left.label)}">
                 <div>
-                  <div class="binary-title">${esc(dim.left.label)}</div>
-                  <div class="binary-desc">${esc(dim.left.desc)}</div>
+                  <div class="binary-title">${escHtml(dim.left.label)}</div>
+                  <div class="binary-desc">${escHtml(dim.left.desc)}</div>
                 </div>
                 <span class="binary-count">符合 ${l} 道</span>
               </button>
-              <button type="button" class="binary-btn" data-dim="${dim.id}" data-val="${dim.right.val}" data-label="${esc(dim.right.label)}">
+              <button type="button" class="binary-btn" data-action="answer-dim" data-dim="${escHtml(dim.id)}" data-val="${escHtml(dim.right.val)}" data-label="${escHtml(dim.right.label)}">
                 <div>
-                  <div class="binary-title">${esc(dim.right.label)}</div>
-                  <div class="binary-desc">${esc(dim.right.desc)}</div>
+                  <div class="binary-title">${escHtml(dim.right.label)}</div>
+                  <div class="binary-desc">${escHtml(dim.right.desc)}</div>
                 </div>
                 <span class="binary-count">符合 ${r} 道</span>
               </button>
@@ -1717,7 +1998,7 @@
           `;
         }
 
-        // 即時候選清單
+        // 即時候選清單（空陣列不呼叫 Math.min/Math.max）
         const titleEl = document.getElementById('candidateTitle');
         const gridEl = document.getElementById('candidateGrid');
         if (curPool.length === 0) {
@@ -1726,92 +2007,126 @@
           return;
         }
         const sorted = [...curPool].sort((a, b) => a.kcal - b.kcal);
-        titleEl.textContent = `目前候選 ${sorted.length} 道 (${sorted[0].kcal} ~ ${sorted[sorted.length - 1].kcal} kcal)`;
+        const minKcal = sorted[0].kcal;
+        const maxKcal = sorted[sorted.length - 1].kcal;
+        titleEl.textContent = `目前候選 ${sorted.length} 道（${minKcal} ~ ${maxKcal} kcal）`;
         gridEl.innerHTML = sorted.map((c) => renderMealCardHtml(c, false)).join('');
       }
 
       function renderFridgeTab() {
         const subBtns = document.querySelectorAll('#fridgeSubTabs .seg-btn');
-        subBtns[0].textContent = `🥬 冰箱食材 (${state.data.ingredients.length})`;
-        subBtns[1].textContent = `🍳 自煮食譜 (${state.data.recipes.length})`;
+        if (subBtns[0]) {
+          subBtns[0].textContent = `🥬 冰箱食材 (${state.data.ingredients.length})`;
+          subBtns[0].classList.toggle('active', state.fridgeSub === 'ingredients');
+        }
+        if (subBtns[1]) {
+          subBtns[1].textContent = `🍳 自煮食譜 (${state.data.recipes.length})`;
+          subBtns[1].classList.toggle('active', state.fridgeSub === 'recipes');
+        }
 
         document.getElementById('sub-ingredients').style.display = state.fridgeSub === 'ingredients' ? 'block' : 'none';
         document.getElementById('sub-recipes').style.display = state.fridgeSub === 'recipes' ? 'block' : 'none';
 
-        document.getElementById('ingredientGrid').innerHTML = state.data.ingredients.map((ing) => `
-          <div class="ing-card ${ing.inStock ? '' : 'out'}">
-            <div style="min-width:0;">
-              <div style="font-weight:800; font-size:0.95rem;">${esc(ing.name)}</div>
-              <div style="font-size:0.78rem; color:var(--text-muted);">${ing.kcal} kcal / ${esc(ing.unit)}</div>
+        const ingGrid = document.getElementById('ingredientGrid');
+        if (state.data.ingredients.length === 0) {
+          ingGrid.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">尚未建立任何冰箱食材，點擊右上角「＋ 新增食材」開始建立。</div>`;
+        } else {
+          ingGrid.innerHTML = state.data.ingredients.map((ing) => `
+            <div class="ing-card ${ing.inStock ? '' : 'out'}">
+              <div style="min-width:0;">
+                <div style="font-weight:800; font-size:0.95rem; word-break:break-word;">${escHtml(ing.name)}</div>
+                <div style="font-size:0.78rem; color:var(--text-muted);">${ing.kcalPer100g} kcal / 100g</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <label class="switch" title="切換有貨／缺貨">
+                  <input type="checkbox" data-action="toggle-ing" data-id="${escHtml(ing.id)}" ${ing.inStock ? 'checked' : ''} />
+                  <span class="slider"></span>
+                </label>
+                <button type="button" class="btn btn-outline btn-sm" data-action="edit-ing" data-id="${escHtml(ing.id)}" title="編輯">✎</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" data-action="del-ing" data-id="${escHtml(ing.id)}" title="刪除">✕</button>
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <label class="switch" title="切換有貨／缺貨">
-                <input type="checkbox" data-toggle-ing="${ing.id}" ${ing.inStock ? 'checked' : ''} />
-                <span class="slider"></span>
-              </label>
-              <button type="button" class="btn btn-danger-soft btn-sm" data-del-ing="${ing.id}" title="刪除食材">✕</button>
-            </div>
-          </div>
-        `).join('');
+          `).join('');
+        }
 
-        document.getElementById('recipeGrid').innerHTML = state.data.recipes.map((rec) => {
-          const ev = evaluateRecipe(rec);
-          return `
-            <article class="meal-card">
-              <div>
-                <div class="meal-top" style="margin-bottom:6px;">
-                  <h4 class="meal-name">${esc(rec.name)}</h4>
-                  <span class="badge badge-kcal">${ev.totalKcal} kcal</span>
+        const recGrid = document.getElementById('recipeGrid');
+        if (state.data.recipes.length === 0) {
+          recGrid.innerHTML = `<div class="empty-box">尚未建立任何自煮食譜，點擊右上角「＋ 新增食譜」開始建立。</div>`;
+        } else {
+          recGrid.innerHTML = state.data.recipes.map((rec) => {
+            const ev = evaluateRecipe(rec);
+            return `
+              <article class="meal-card">
+                <div>
+                  <div class="meal-top" style="margin-bottom:6px;">
+                    <h4 class="meal-name">${escHtml(rec.name)}</h4>
+                    <span class="badge badge-kcal">${ev.totalKcal} kcal</span>
+                  </div>
+                  <div class="meta-row" style="margin-bottom:6px;">
+                    ${ev.missing.length === 0
+                      ? `<span class="badge badge-home">材料齊全</span>`
+                      : `<span class="badge badge-warn">缺 ${ev.missing.length} 樣：${escHtml(ev.missing.join('、'))}</span>`}
+                    <span class="badge badge-tag">食材 ${ev.ingKcal} + ${ev.methodLabel} ${ev.methodBonus}</span>
+                  </div>
+                  <div class="meal-desc">${escHtml(ev.detail)}</div>
                 </div>
-                <div class="meta-row" style="margin-bottom:6px;">
-                  ${ev.missing.length === 0
-                    ? `<span class="badge badge-home">材料齊全</span>`
-                    : `<span class="badge badge-warn">缺 ${ev.missing.length} 樣：${esc(ev.missing.join('、'))}</span>`}
-                  <span class="badge badge-tag">食材 ${ev.ingKcal} + ${ev.methodLabel} ${ev.methodBonus}</span>
+                <div style="display:flex; justify-content:flex-end; gap:6px;">
+                  <button type="button" class="btn btn-outline btn-sm" data-action="edit-recipe" data-id="${escHtml(rec.id)}">✎ 編輯</button>
+                  <button type="button" class="btn btn-danger-soft btn-sm" data-action="del-recipe" data-id="${escHtml(rec.id)}">刪除</button>
                 </div>
-                <div class="meal-desc">${esc(ev.detail)}</div>
-              </div>
-              <div style="display:flex; justify-content:flex-end;">
-                <button type="button" class="btn btn-danger-soft btn-sm" data-del-recipe="${rec.id}">刪除食譜</button>
-              </div>
-            </article>
-          `;
-        }).join('');
+              </article>
+            `;
+          }).join('');
+        }
       }
 
       function renderDineOutTab() {
-        document.getElementById('dineOutGrid').innerHTML = state.data.dineOut.map((d) => `
+        const q = state.dineOutQuery.trim().toLowerCase();
+        const filtered = state.data.dineout.filter((d) =>
+          !q || d.name.toLowerCase().includes(q) || d.restaurant.toLowerCase().includes(q)
+        );
+        const grid = document.getElementById('dineOutGrid');
+        if (filtered.length === 0) {
+          grid.innerHTML = `<div class="empty-box">${q ? '找不到符合搜尋關鍵字的外食餐點。' : '尚未建立任何外食清單，點擊右上角「＋ 新增外食」開始建立。'}</div>`;
+          return;
+        }
+        grid.innerHTML = filtered.map((d) => `
           <article class="meal-card">
             <div>
               <div class="meal-top" style="margin-bottom:6px;">
-                <h4 class="meal-name">${esc(d.name)}</h4>
+                <h4 class="meal-name">${escHtml(d.name)}</h4>
                 <span class="badge badge-kcal">${d.kcal} kcal</span>
               </div>
               <div class="meta-row">
-                <span class="badge badge-dine">${esc(d.restaurant)}</span>
-                <span class="badge badge-tag">${d.confidence === 'official' ? '官方標示' : '估算值 ±100'}</span>
+                <span class="badge badge-dine">${escHtml(d.restaurant)}</span>
+                <span class="badge badge-tag">${d.confidence === 'official' ? '官方標示' : '手動估計'}</span>
               </div>
             </div>
-            <div style="display:flex; justify-content:flex-end;">
-              <button type="button" class="btn btn-danger-soft btn-sm" data-del-dine="${d.id}">刪除</button>
+            <div style="display:flex; justify-content:flex-end; gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" data-action="edit-dine" data-id="${escHtml(d.id)}">✎ 編輯</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" data-action="del-dine" data-id="${escHtml(d.id)}">刪除</button>
             </div>
           </article>
         `).join('');
       }
 
       /* =========================================================
-         7. 紀錄頁：純原生 SVG 每日總卡路里變化趨勢圖 + 紀錄清單
+         10. 紀錄頁：純原生 SVG 每日卡路里趨勢圖（零除以零與 NaN 防護）
       ========================================================= */
       function renderLogsAndChart() {
-        const days = state.chartDays;
-        const target = Number(state.data.settings?.dailyKcalTarget) || 1800;
+        const days = safeNum(state.chartDays, 7, 7, 30);
+        const target = safeNum(state.data.settings?.dailyKcalTarget, 1800, 500, 8000);
         document.getElementById('targetLabelVal').textContent = target;
+
+        document.querySelectorAll('#chartRangePills .range-pill').forEach((p) => {
+          p.classList.toggle('active', Number(p.dataset.days) === days);
+        });
 
         const series = [];
         for (let i = -(days - 1); i <= 0; i++) {
-          const dateStr = formatDateOffset(i);
-          const dayLogs = state.data.mealLogs.filter((l) => l.date === dateStr);
-          const total = dayLogs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
+          const dateStr = getLocalDateOffsetStr(i);
+          const dayLogs = state.data.logs.filter((l) => l.date === dateStr);
+          const total = dayLogs.reduce((s, l) => s + safeNum(l.kcal, 0, 0, 10000), 0);
           series.push({
             date: dateStr,
             shortLabel: dateStr.slice(5).replace('-', '/'),
@@ -1820,18 +2135,19 @@
           });
         }
 
-        const todayTotal = series[series.length - 1].total;
+        const todayTotal = series.length > 0 ? series[series.length - 1].total : 0;
         const activeDays = series.filter((d) => d.total > 0);
         const avgKcal = activeDays.length > 0
           ? Math.round(activeDays.reduce((s, d) => s + d.total, 0) / activeDays.length)
           : 0;
-        const maxKcal = Math.max(...series.map((d) => d.total), 0);
+        const overDays = activeDays.filter((d) => d.total > target).length;
+        const maxKcal = series.reduce((m, d) => (d.total > m ? d.total : m), 0);
 
         document.getElementById('kpiToday').textContent = `${todayTotal} kcal`;
         document.getElementById('kpiAvg').textContent = `${avgKcal} kcal`;
-        document.getElementById('kpiMax').textContent = `${maxKcal} kcal`;
+        document.getElementById('kpiOverDays').textContent = `${overDays} 天`;
 
-        // 繪製純原生響應式 SVG 柱狀＋折線＋目標虛線圖表
+        // 繪製純原生 SVG（確保 0 筆紀錄時也安全呈現座標軸與目標線）
         const svgW = Math.max(330, days * (days <= 7 ? 50 : days <= 14 ? 30 : 22));
         const svgH = 205;
         const padL = 38, padR = 14, padT = 22, padB = 28;
@@ -1839,9 +2155,9 @@
         const plotH = svgH - padT - padB;
         const maxY = Math.max(target * 1.2, maxKcal * 1.15, 600);
 
-        const stepX = plotW / series.length;
+        const stepX = plotW / Math.max(1, series.length);
         const barW = Math.max(8, Math.min(26, stepX * 0.54));
-        const yPos = (val) => padT + plotH - (val / maxY) * plotH;
+        const yPos = (val) => padT + plotH - (safeNum(val, 0, 0, maxY) / maxY) * plotH;
         const targetY = yPos(target);
 
         const points = series.map((d, idx) => ({
@@ -1860,13 +2176,13 @@
               const val = Math.round(maxY * r);
               const y = yPos(val);
               return `
-                <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="#e2e9e5" stroke-width="1" />
-                <text x="${padL - 5}" y="${y + 3}" text-anchor="end" font-size="10" fill="#87948e">${val}</text>
+                <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#e2e9e5" stroke-width="1" />
+                <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#87948e">${val}</text>
               `;
             }).join('')}
 
-            <line x1="${padL}" y1="${targetY}" x2="${svgW - padR}" y2="${targetY}" stroke="#d96528" stroke-width="1.5" stroke-dasharray="4 3" />
-            <text x="${svgW - padR}" y="${targetY - 4}" text-anchor="end" font-size="10" font-weight="700" fill="#d96528">目標 ${target}</text>
+            <line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${svgW - padR}" y2="${targetY.toFixed(1)}" stroke="#d96528" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="${svgW - padR}" y="${(targetY - 4).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#d96528">目標 ${target}</text>
 
             ${points.map((p) => {
               const bh = Math.max(0, padT + plotH - p.cy);
@@ -1874,9 +2190,9 @@
               const isSel = state.selectedDate === p.date;
               const fill = p.total === 0 ? '#e2e9e5' : (isOver ? '#d96528' : '#245946');
               return `
-                <g data-chart-date="${p.date}" style="cursor:pointer;">
-                  <rect x="${p.cx - stepX / 2}" y="${padT}" width="${stepX}" height="${plotH + padB}" fill="transparent" />
-                  <rect x="${p.cx - barW / 2}" y="${p.cy}" width="${barW}" height="${bh}" rx="4"
+                <g data-action="select-chart-date" data-date="${escHtml(p.date)}" style="cursor:pointer;">
+                  <rect x="${(p.cx - stepX / 2).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH + padB}" fill="transparent" />
+                  <rect x="${(p.cx - barW / 2).toFixed(1)}" y="${p.cy.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4"
                     fill="${fill}" opacity="${isSel ? '1' : '0.84'}"
                     stroke="${isSel ? '#1c2421' : 'none'}" stroke-width="${isSel ? '2' : '0'}" />
                 </g>
@@ -1889,21 +2205,24 @@
               const isSel = state.selectedDate === p.date;
               const showLbl = idx % showEvery === 0 || idx === points.length - 1;
               return `
-                ${p.total > 0 ? `<circle cx="${p.cx}" cy="${p.cy}" r="${isSel ? 5 : 3.2}" fill="#ffffff" stroke="#1b4636" stroke-width="2" data-chart-date="${p.date}" style="cursor:pointer;" />` : ''}
-                ${showLbl ? `<text x="${p.cx}" y="${svgH - 8}" text-anchor="middle" font-size="10" font-weight="${isSel ? '800' : '600'}" fill="${isSel ? '#245946' : '#5b6963'}">${p.shortLabel}</text>` : ''}
+                ${p.total > 0 ? `<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="${isSel ? 5 : 3.2}" fill="#ffffff" stroke="#1b4636" stroke-width="2" data-action="select-chart-date" data-date="${escHtml(p.date)}" style="cursor:pointer;" />` : ''}
+                ${showLbl ? `<text x="${p.cx.toFixed(1)}" y="${svgH - 8}" text-anchor="middle" font-size="10" font-weight="${isSel ? '800' : '600'}" fill="${isSel ? '#245946' : '#5b6963'}">${escHtml(p.shortLabel)}</text>` : ''}
               `;
             }).join('')}
+
+            ${activePoints.length === 0 ? `<text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#87948e">尚無飲食紀錄，新增餐點後將自動繪製趨勢</text>` : ''}
           </svg>
         `;
 
         const banner = document.getElementById('selectedDayBanner');
         const hintEl = document.getElementById('logFilterHint');
         if (state.selectedDate) {
-          const info = series.find((d) => d.date === state.selectedDate) || { date: state.selectedDate, total: 0, count: 0 };
+          const dayLogs = state.data.logs.filter((l) => l.date === state.selectedDate);
+          const daySum = dayLogs.reduce((s, l) => s + safeNum(l.kcal, 0, 0, 10000), 0);
           banner.style.display = 'flex';
           banner.innerHTML = `
-            <span>📅 ${info.date}：共 ${info.count} 餐，合計 ${info.total} kcal</span>
-            <button type="button" class="btn btn-outline btn-sm" id="btnClearDayFilter">顯示全部</button>
+            <span>📅 ${escHtml(state.selectedDate)}：共 ${dayLogs.length} 餐，合計 ${daySum} kcal</span>
+            <button type="button" class="btn btn-outline btn-sm" data-action="clear-day-filter">顯示全部</button>
           `;
           hintEl.textContent = `目前僅顯示 ${state.selectedDate} 的飲食明細`;
         } else {
@@ -1911,28 +2230,28 @@
           hintEl.textContent = '顯示全部近期紀錄（點擊圖表長條可篩選單日）';
         }
 
-        let logs = [...state.data.mealLogs].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+        let logs = [...state.data.logs].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
         if (state.selectedDate) logs = logs.filter((l) => l.date === state.selectedDate);
 
         const listEl = document.getElementById('mealLogList');
         if (logs.length === 0) {
-          listEl.innerHTML = '<div class="empty-box">這一天尚無飲食紀錄，可點擊右上角「手動補記一餐」。</div>';
+          listEl.innerHTML = '<div class="empty-box">目前尚無飲食紀錄，可從首頁決定餐點或點擊「＋ 手動補記一餐」。</div>';
           return;
         }
 
         listEl.innerHTML = logs.map((l) => `
           <div class="log-item">
             <div style="min-width:0;">
-              <div style="font-weight:800; font-size:0.94rem; margin-bottom:3px;">${esc(l.name)}</div>
+              <div style="font-weight:800; font-size:0.94rem; margin-bottom:3px; word-break:break-word;">${escHtml(l.name)}</div>
               <div class="meta-row">
                 <span class="badge ${l.source === 'home' ? 'badge-home' : 'badge-dine'}">
-                  ${l.source === 'home' ? '自煮' : `外食${l.restaurant ? '・' + esc(l.restaurant) : ''}`}
+                  ${l.source === 'home' ? '自煮' : `外食${l.restaurant ? '・' + escHtml(l.restaurant) : ''}`}
                 </span>
                 <span class="badge badge-kcal">${l.kcal} kcal</span>
-                <span style="font-size:0.76rem; color:var(--text-light);">${esc(l.date)} ${esc(l.time || '')}</span>
+                <span style="font-size:0.76rem; color:var(--text-light);">${escHtml(l.date)} ${escHtml(l.time || '')}</span>
               </div>
             </div>
-            <button type="button" class="btn btn-danger-soft btn-sm" data-del-log="${l.id}">刪除</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" data-action="del-log" data-id="${escHtml(l.id)}">刪除</button>
           </div>
         `).join('');
       }
@@ -1946,49 +2265,7 @@
       }
 
       /* =========================================================
-         8. iPhone 一鍵更新與下載主畫面圖示 PNG
-      ========================================================= */
-      async function forceUpdatePwa() {
-        showToast('正在清理快取並重新載入最新版...');
-        try {
-          if ('caches' in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map((k) => caches.delete(k)));
-          }
-          if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map((r) => r.update().catch(() => r.unregister())));
-          }
-        } catch {}
-
-        setTimeout(() => {
-          const proto = window.location.protocol;
-          if (proto === 'http:' || proto === 'https:') {
-            const baseUrl = window.location.origin + window.location.pathname;
-            window.location.replace(`${baseUrl}?v=${encodeURIComponent(APP_VERSION)}&t=${Date.now()}`);
-          } else {
-            window.location.reload();
-          }
-        }, 350);
-      }
-
-      function downloadAppleTouchIcon() {
-        const dataUrl = window.__APP_ICON_180_PNG__;
-        if (!dataUrl) {
-          showToast('無法產生圖示檔案');
-          return;
-        }
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = 'apple-touch-icon.png';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        showToast('已下載 apple-touch-icon.png（180×180）');
-      }
-
-      /* =========================================================
-         9. 彈窗系統（取代 alert / confirm）
+         11. 客製化彈窗系統（取代 alert / confirm，支援 Esc 關閉）
       ========================================================= */
       const modalBackdrop = document.getElementById('modalBackdrop');
       const modalDialog = document.getElementById('modalDialog');
@@ -2004,28 +2281,81 @@
       modalBackdrop.addEventListener('click', (e) => {
         if (e.target === modalBackdrop) closeModal();
       });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalBackdrop.classList.contains('open')) closeModal();
+      });
 
-      function openConfirm(title, desc, onOk) {
+      function openConfirm(title, desc, confirmLabel, onOk) {
         openModal(`
-          <div class="modal-header"><h3 class="modal-title">${esc(title)}</h3></div>
-          <p class="card-sub" style="margin:0;">${esc(desc)}</p>
+          <div class="modal-header"><h3 class="modal-title">${escHtml(title)}</h3></div>
+          <p class="card-sub" style="margin:0; line-height:1.55;">${escHtml(desc)}</p>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
-            <button type="button" class="btn btn-danger-soft btn-sm" id="mOk">確定</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="mOk">${escHtml(confirmLabel || '確定')}</button>
           </div>
         `);
         document.getElementById('mCancel').onclick = closeModal;
         document.getElementById('mOk').onclick = async () => { closeModal(); await onOk(); };
       }
 
+      // 一鍵清除範例資料（雙選項確認彈窗）
+      function openClearSampleModal() {
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title">🧹 一鍵清除範例資料</h3>
+          </div>
+          <p class="card-sub" style="margin:0 0 12px;">請選擇你要清除的範圍（清除後重新整理頁面也不會自動恢復範例）：</p>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" class="clear-option-btn" id="btnClearLogsOnly">
+              <strong style="color:var(--primary); font-size:0.94rem;">1. 僅清除飲食紀錄（推薦）</strong>
+              <span style="font-size:0.8rem; color:var(--text-muted);">清空所有熱量趨勢與飲食明細，保留目前的冰箱食材、自煮食譜與外食清單，方便立刻從零開始記錄每日飲食。</span>
+            </button>
+            <button type="button" class="clear-option-btn danger" id="btnClearAllData">
+              <strong style="color:var(--danger); font-size:0.94rem;">2. 徹底清空全部資料</strong>
+              <span style="font-size:0.8rem; color:var(--text-muted);">連同預設食材、自煮食譜、外食清單與飲食紀錄一併清空，完全回歸空白自行建立。</span>
+            </button>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
+          </div>
+        `);
+        document.getElementById('mCancel').onclick = closeModal;
+        document.getElementById('btnClearLogsOnly').onclick = async () => {
+          state.data.logs = [];
+          state.data.meta = { initialized: true, version: APP_VERSION };
+          state.selectedDate = null;
+          await Storage.save(state.data);
+          closeModal();
+          renderAll();
+          showToast('🧹 已清空所有飲食紀錄，現在可以從零開始記錄！');
+        };
+        document.getElementById('btnClearAllData').onclick = async () => {
+          state.data = {
+            meta: { initialized: true, version: APP_VERSION },
+            settings: { dailyKcalTarget: safeNum(state.data.settings?.dailyKcalTarget, 1800, 500, 8000) },
+            ingredients: [],
+            recipes: [],
+            dineout: [],
+            logs: []
+          };
+          state.decisionPath = [];
+          state.randomPickId = null;
+          state.selectedDate = null;
+          await Storage.save(state.data);
+          closeModal();
+          renderAll();
+          showToast('🧹 已徹底清空全部資料，歡迎建立專屬清單！');
+        };
+      }
+
       function openTargetModal() {
-        const cur = Number(state.data.settings?.dailyKcalTarget) || 1800;
+        const cur = safeNum(state.data.settings?.dailyKcalTarget, 1800, 500, 8000);
         openModal(`
           <div class="modal-header"><h3 class="modal-title">🎯 設定每日熱量目標</h3></div>
           <form id="targetForm">
             <div class="form-group">
               <label class="form-label">每日目標卡路里 (kcal)</label>
-              <input type="number" class="form-control" name="target" value="${cur}" min="800" max="5000" step="50" required />
+              <input type="number" class="form-control" name="target" value="${cur}" min="500" max="8000" step="50" required />
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
@@ -2036,8 +2366,8 @@
         document.getElementById('mCancel').onclick = closeModal;
         document.getElementById('targetForm').onsubmit = async (e) => {
           e.preventDefault();
-          const val = Math.max(800, Number(new FormData(e.target).get('target')) || 1800);
-          state.data.settings = { ...(state.data.settings || {}), dailyKcalTarget: val };
+          const val = Math.round(safeNum(new FormData(e.target).get('target'), 1800, 500, 8000));
+          state.data.settings.dailyKcalTarget = val;
           await Storage.save(state.data);
           closeModal();
           renderAll();
@@ -2045,139 +2375,218 @@
         };
       }
 
-      function openAddIngredientModal() {
+      function openIngredientModal(editId = null) {
+        const existing = editId ? state.data.ingredients.find((i) => i.id === editId) : null;
         openModal(`
-          <div class="modal-header"><h3 class="modal-title">新增食材</h3></div>
-          <form id="addIngForm">
+          <div class="modal-header"><h3 class="modal-title">${existing ? '編輯食材' : '新增食材'}</h3></div>
+          <form id="ingForm">
             <div class="form-group">
               <label class="form-label">食材名稱</label>
-              <input type="text" class="form-control" name="name" required placeholder="例如：毛豆仁" />
+              <input type="text" class="form-control" name="name" value="${escHtml(existing?.name || '')}" maxlength="40" required placeholder="例如：毛豆仁" />
             </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">每份熱量 (kcal)</label>
-                <input type="number" class="form-control" name="kcal" value="100" min="0" required />
-              </div>
-              <div class="form-group">
-                <label class="form-label">計量單位</label>
-                <input type="text" class="form-control" name="unit" value="100g" required />
-              </div>
+            <div class="form-group">
+              <label class="form-label">每 100g 熱量 (kcal)</label>
+              <input type="number" class="form-control" name="kcalPer100g" value="${existing ? existing.kcalPer100g : 100}" min="0" max="2000" required />
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
-              <button type="submit" class="btn btn-primary btn-sm">新增</button>
+              <button type="submit" class="btn btn-primary btn-sm">${existing ? '儲存修改' : '新增食材'}</button>
             </div>
           </form>
         `);
         document.getElementById('mCancel').onclick = closeModal;
-        document.getElementById('addIngForm').onsubmit = async (e) => {
+        document.getElementById('ingForm').onsubmit = async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          state.data.ingredients.push({
-            id: uid('ing'),
-            name: fd.get('name').trim(),
-            kcal: Math.max(0, Number(fd.get('kcal')) || 0),
-            unit: fd.get('unit').trim(),
-            inStock: true
-          });
+          const name = String(fd.get('name') || '').trim().slice(0, 40);
+          if (!name) { showToast('請輸入食材名稱'); return; }
+          const kcalPer100g = Math.round(safeNum(fd.get('kcalPer100g'), 0, 0, 2000));
+
+          if (existing) {
+            existing.name = name;
+            existing.kcalPer100g = kcalPer100g;
+          } else {
+            state.data.ingredients.push({ id: uid('ing'), name, kcalPer100g, inStock: true });
+          }
           await Storage.save(state.data);
           closeModal();
           renderAll();
-          showToast('已新增食材');
+          showToast(existing ? '已更新食材' : '已新增食材');
         };
       }
 
-      function openAddRecipeModal() {
+      function openRecipeModal(editId = null) {
+        if (state.data.ingredients.length === 0) {
+          showToast('請先新增至少 1 種冰箱食材再建立食譜');
+          return;
+        }
+        const existing = editId ? state.data.recipes.find((r) => r.id === editId) : null;
+        const selectedMap = new Map((existing?.items || []).map((it) => [it.ingredientId, it.grams]));
+
         openModal(`
-          <div class="modal-header"><h3 class="modal-title">新增自煮食譜</h3></div>
-          <form id="addRecForm">
+          <div class="modal-header"><h3 class="modal-title">${existing ? '編輯自煮食譜' : '新增自煮食譜'}</h3></div>
+          <form id="recForm">
             <div class="form-group">
               <label class="form-label">食譜名稱</label>
-              <input type="text" class="form-control" name="name" required placeholder="例如：洋蔥炒豬肉飯" />
+              <input type="text" class="form-control" name="name" value="${escHtml(existing?.name || '')}" maxlength="50" required placeholder="例如：洋蔥炒豬肉飯" />
             </div>
             <div class="form-group">
-              <label class="form-label">烹調方式</label>
-              <select class="form-control" name="cookingMethod">
-                ${COOKING_METHODS.map((m) => `<option value="${m.id}">${m.label} (+${m.bonus} kcal)</option>`).join('')}
+              <label class="form-label">烹調方式（自動計入用油與醬料加成）</label>
+              <select class="form-control" name="cookingMethod" id="recMethodSel">
+                ${COOKING_METHODS.map((m) => `<option value="${m.id}" ${(existing?.cookingMethod || 'boil') === m.id ? 'selected' : ''}>${escHtml(m.label)} (+${m.bonus} kcal)</option>`).join('')}
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">勾選所需食材</label>
-              <div class="ing-picker">
-                ${state.data.ingredients.map((i) => `
-                  <label class="ing-picker-row">
-                    <span><input type="checkbox" name="ingIds" value="${i.id}" /> ${esc(i.name)}</span>
-                    <span style="color:var(--text-muted);">${i.kcal} kcal</span>
-                  </label>
-                `).join('')}
+              <label class="form-label">勾選所需食材並設定克數 (g)</label>
+              <div class="ing-picker" id="recIngPicker">
+                ${state.data.ingredients.map((i) => {
+                  const checked = selectedMap.has(i.id);
+                  const grams = checked ? selectedMap.get(i.id) : 100;
+                  return `
+                    <div class="ing-picker-row">
+                      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; flex:1;">
+                        <input type="checkbox" class="rec-ing-cb" value="${escHtml(i.id)}" ${checked ? 'checked' : ''} />
+                        <span>${escHtml(i.name)} <small style="color:var(--text-light);">(${i.kcalPer100g}/100g)</small></span>
+                      </label>
+                      <div style="display:flex; align-items:center; gap:4px;">
+                        <input type="number" class="gram-input rec-ing-gram" data-ing-id="${escHtml(i.id)}" value="${grams}" min="1" max="3000" />
+                        <span style="font-size:0.78rem; color:var(--text-muted);">g</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
+            <div class="kcal-preview-box" id="recKcalPreview">預估熱量：0 kcal</div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">主食類型</label>
                 <select class="form-control" name="staple">
-                  <option value="rice">米飯／澱粉</option>
-                  <option value="other">麵食／低碳原型</option>
+                  <option value="rice" ${existing?.tags?.staple === 'rice' ? 'selected' : ''}>米飯／澱粉</option>
+                  <option value="other" ${existing?.tags?.staple !== 'rice' ? 'selected' : ''}>麵食／低碳原型</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">口味偏好</label>
+                <label class="form-label">口味濃淡</label>
                 <select class="form-control" name="style">
-                  <option value="light">清爽低油</option>
-                  <option value="rich">濃郁飽足</option>
+                  <option value="light" ${existing?.tags?.style !== 'rich' ? 'selected' : ''}>清爽低油</option>
+                  <option value="rich" ${existing?.tags?.style === 'rich' ? 'selected' : ''}>濃郁飽足</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">冷熱偏好</label>
+                <select class="form-control" name="temp">
+                  <option value="hot" ${existing?.tags?.temp !== 'cold' ? 'selected' : ''}>熱食</option>
+                  <option value="cold" ${existing?.tags?.temp === 'cold' ? 'selected' : ''}>冷食／輕食</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">料理時間</label>
+                <select class="form-control" name="speed">
+                  <option value="fast" ${existing?.tags?.speed !== 'slow' ? 'selected' : ''}>快速 ≤ 15 分鐘</option>
+                  <option value="slow" ${existing?.tags?.speed === 'slow' ? 'selected' : ''}>慢慢煮</option>
                 </select>
               </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
-              <button type="submit" class="btn btn-primary btn-sm">儲存食譜</button>
+              <button type="submit" class="btn btn-primary btn-sm">${existing ? '儲存修改' : '儲存食譜'}</button>
             </div>
           </form>
         `);
+
+        function updatePreview() {
+          const ingMap = new Map(state.data.ingredients.map((i) => [i.id, i]));
+          let ingSum = 0;
+          modalDialog.querySelectorAll('.rec-ing-cb:checked').forEach((cb) => {
+            const ing = ingMap.get(cb.value);
+            const gInput = modalDialog.querySelector(`.rec-ing-gram[data-ing-id="${CSS.escape(cb.value)}"]`);
+            if (ing && gInput) {
+              ingSum += Math.round((ing.kcalPer100g * safeNum(gInput.value, 100, 1, 3000)) / 100);
+            }
+          });
+          const mId = document.getElementById('recMethodSel').value;
+          const m = COOKING_METHODS.find((x) => x.id === mId) || COOKING_METHODS[0];
+          document.getElementById('recKcalPreview').textContent =
+            `預估熱量：${ingSum + m.bonus} kcal（食材 ${ingSum} + ${m.label} ${m.bonus}）`;
+        }
+
+        updatePreview();
+        document.getElementById('recMethodSel').addEventListener('change', updatePreview);
+        document.getElementById('recIngPicker').addEventListener('input', updatePreview);
+        document.getElementById('recIngPicker').addEventListener('change', updatePreview);
         document.getElementById('mCancel').onclick = closeModal;
-        document.getElementById('addRecForm').onsubmit = async (e) => {
+
+        document.getElementById('recForm').onsubmit = async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          const ids = fd.getAll('ingIds');
-          if (ids.length === 0) { showToast('請至少勾選 1 樣食材'); return; }
-          state.data.recipes.push({
-            id: uid('rec'),
-            name: fd.get('name').trim(),
-            cookingMethod: fd.get('cookingMethod'),
-            items: ids.map((id) => ({ ingredientId: id, qty: 1 })),
-            tags: { temp: 'hot', style: fd.get('style'), staple: fd.get('staple'), speed: 'fast' }
+          const name = String(fd.get('name') || '').trim().slice(0, 50);
+          if (!name) { showToast('請輸入食譜名稱'); return; }
+
+          const items = [];
+          modalDialog.querySelectorAll('.rec-ing-cb:checked').forEach((cb) => {
+            const gInput = modalDialog.querySelector(`.rec-ing-gram[data-ing-id="${CSS.escape(cb.value)}"]`);
+            items.push({
+              ingredientId: cb.value,
+              grams: Math.round(safeNum(gInput?.value, 100, 1, 3000))
+            });
           });
+          if (items.length === 0) { showToast('請至少勾選 1 樣食材'); return; }
+
+          const recObj = {
+            id: existing ? existing.id : uid('rec'),
+            name,
+            cookingMethod: fd.get('cookingMethod'),
+            items,
+            tags: sanitizeTags({
+              temp: fd.get('temp'),
+              style: fd.get('style'),
+              staple: fd.get('staple'),
+              speed: fd.get('speed')
+            })
+          };
+
+          if (existing) {
+            const idx = state.data.recipes.findIndex((r) => r.id === existing.id);
+            if (idx >= 0) state.data.recipes[idx] = recObj;
+          } else {
+            state.data.recipes.push(recObj);
+          }
+
           await Storage.save(state.data);
           closeModal();
           renderAll();
-          showToast('已新增自煮食譜');
+          showToast(existing ? '已更新自煮食譜' : '已新增自煮食譜');
         };
       }
 
-      function openAddDineOutModal() {
+      function openDineOutModal(editId = null) {
+        const existing = editId ? state.data.dineout.find((d) => d.id === editId) : null;
         openModal(`
-          <div class="modal-header"><h3 class="modal-title">新增外食餐點</h3></div>
-          <form id="addDineForm">
+          <div class="modal-header"><h3 class="modal-title">${existing ? '編輯外食餐點' : '新增外食餐點'}</h3></div>
+          <form id="dineForm">
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">餐廳名稱</label>
-                <input type="text" class="form-control" name="restaurant" required placeholder="例如：健康餐盒" />
+                <input type="text" class="form-control" name="restaurant" value="${escHtml(existing?.restaurant || '')}" maxlength="40" required placeholder="例如：健康餐盒" />
               </div>
               <div class="form-group">
                 <label class="form-label">餐點名稱</label>
-                <input type="text" class="form-control" name="name" required placeholder="例如：蒜泥白肉餐盒" />
+                <input type="text" class="form-control" name="name" value="${escHtml(existing?.name || '')}" maxlength="50" required placeholder="例如：蒜泥白肉餐盒" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">估算卡路里 (kcal)</label>
-                <input type="number" class="form-control" name="kcal" value="600" min="0" required />
+                <label class="form-label">熱量估計 (kcal)</label>
+                <input type="number" class="form-control" name="kcal" value="${existing ? existing.kcal : 600}" min="0" max="10000" required />
               </div>
               <div class="form-group">
-                <label class="form-label">數值來源</label>
+                <label class="form-label">來源標記</label>
                 <select class="form-control" name="confidence">
-                  <option value="official">官方標示</option>
-                  <option value="estimated">估算值 (±100)</option>
+                  <option value="official" ${existing?.confidence === 'official' ? 'selected' : ''}>官方標示</option>
+                  <option value="estimated" ${existing?.confidence !== 'official' ? 'selected' : ''}>手動估計</option>
                 </select>
               </div>
             </div>
@@ -2185,57 +2594,372 @@
               <div class="form-group">
                 <label class="form-label">主食類型</label>
                 <select class="form-control" name="staple">
-                  <option value="rice">米飯／澱粉</option>
-                  <option value="other">麵食／低碳原型</option>
+                  <option value="rice" ${existing?.tags?.staple === 'rice' ? 'selected' : ''}>米飯／澱粉</option>
+                  <option value="other" ${existing?.tags?.staple !== 'rice' ? 'selected' : ''}>麵食／低碳原型</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">口味偏好</label>
+                <label class="form-label">口味濃淡</label>
                 <select class="form-control" name="style">
-                  <option value="light">清爽低油</option>
-                  <option value="rich">濃郁飽足</option>
+                  <option value="light" ${existing?.tags?.style !== 'rich' ? 'selected' : ''}>清爽低油</option>
+                  <option value="rich" ${existing?.tags?.style === 'rich' ? 'selected' : ''}>濃郁飽足</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">冷熱偏好</label>
+                <select class="form-control" name="temp">
+                  <option value="hot" ${existing?.tags?.temp !== 'cold' ? 'selected' : ''}>熱食</option>
+                  <option value="cold" ${existing?.tags?.temp === 'cold' ? 'selected' : ''}>冷食／輕食</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">等候時間</label>
+                <select class="form-control" name="speed">
+                  <option value="fast" ${existing?.tags?.speed !== 'slow' ? 'selected' : ''}>快速 ≤ 15 分鐘</option>
+                  <option value="slow" ${existing?.tags?.speed === 'slow' ? 'selected' : ''}>不限時間</option>
                 </select>
               </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline btn-sm" id="mCancel">取消</button>
-              <button type="submit" class="btn btn-accent btn-sm">儲存外食</button>
+              <button type="submit" class="btn btn-accent btn-sm">${existing ? '儲存修改' : '儲存外食'}</button>
             </div>
           </form>
         `);
         document.getElementById('mCancel').onclick = closeModal;
-        document.getElementById('addDineForm').onsubmit = async (e) => {
+        document.getElementById('dineForm').onsubmit = async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          state.data.dineOut.push({
-            id: uid('dine'),
-            restaurant: fd.get('restaurant').trim(),
-            name: fd.get('name').trim(),
-            kcal: Math.max(0, Number(fd.get('kcal')) || 0),
-            confidence: fd.get('confidence'),
-            tags: { temp: 'hot', style: fd.get('style'), staple: fd.get('staple'), speed: 'fast' }
-          });
+          const restaurant = String(fd.get('restaurant') || '').trim().slice(0, 40);
+          const name = String(fd.get('name') || '').trim().slice(0, 50);
+          if (!restaurant || !name) { showToast('請填寫餐廳與餐點名稱'); return; }
+
+          const obj = {
+            id: existing ? existing.id : uid('dine'),
+            restaurant,
+            name,
+            kcal: Math.round(safeNum(fd.get('kcal'), 0, 0, 10000)),
+            confidence: fd.get('confidence') === 'official' ? 'official' : 'estimated',
+            tags: sanitizeTags({
+              temp: fd.get('temp'),
+              style: fd.get('style'),
+              staple: fd.get('staple'),
+              speed: fd.get('speed')
+            })
+          };
+
+          if (existing) {
+            const idx = state.data.dineout.findIndex((d) => d.id === existing.id);
+            if (idx >= 0) state.data.dineout[idx] = obj;
+          } else {
+            state.data.dineout.push(obj);
+          }
+
           await Storage.save(state.data);
           closeModal();
           renderAll();
-          showToast('已新增外食餐點');
+          showToast(existing ? '已更新外食餐點' : '已新增外食餐點');
         };
       }
 
       /* =========================================================
-         10. 事件綁定
+         12. iPhone 一鍵更新（附逾時保護）與圖示下載
+      ========================================================= */
+      async function forceUpdatePwa() {
+        showToast('正在清理快取並重新載入最新版...');
+        const withTimeout = (promise, ms) => Promise.race([
+          promise,
+          new Promise((resolve) => setTimeout(resolve, ms))
+        ]);
+
+        try {
+          if ('caches' in window && caches && typeof caches.keys === 'function') {
+            await withTimeout(
+              caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
+              1200
+            );
+          }
+        } catch (e) {}
+
+        try {
+          if ('serviceWorker' in navigator && navigator.serviceWorker) {
+            await withTimeout(
+              navigator.serviceWorker.getRegistrations().then((regs) =>
+                Promise.all(regs.map((r) => r.update().catch(() => r.unregister())))
+              ),
+              1200
+            );
+          }
+        } catch (e) {}
+
+        setTimeout(() => {
+          try {
+            const proto = window.location.protocol;
+            if (proto === 'http:' || proto === 'https:') {
+              const baseUrl = window.location.origin + window.location.pathname;
+              window.location.replace(`${baseUrl}?v=${encodeURIComponent(APP_VERSION)}&t=${Date.now()}`);
+            } else {
+              window.location.reload();
+            }
+          } catch (e) {
+            window.location.reload();
+          }
+        }, 300);
+      }
+
+      function downloadAppleTouchIcon() {
+        const dataUrl = window.__APP_ICON_180_PNG__;
+        if (!dataUrl) {
+          showToast('目前環境無法產生圖示檔案');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = 'apple-touch-icon.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('已下載 apple-touch-icon.png（180×180）');
+      }
+
+      function switchTab(tab) {
+        if (!['decision', 'fridge', 'dineout', 'logs'].includes(tab)) return;
+        state.activeTab = tab;
+        document.querySelectorAll('.bottom-nav .nav-item').forEach((b) =>
+          b.classList.toggle('active', b.dataset.tab === tab)
+        );
+        document.querySelectorAll('.tab-panel').forEach((p) =>
+          p.classList.toggle('active', p.id === `tab-${tab}`)
+        );
+        const scroller = document.getElementById('app-scroll');
+        if (scroller) scroller.scrollTop = 0;
+        if (tab === 'decision') renderDecisionTab();
+      }
+
+      /* =========================================================
+         13. 全域事件委派（Event Delegation）
       ========================================================= */
       function bindEvents() {
-        // 底部四分頁切換（切換時重置 #app-scroll 捲動位置）
-        document.querySelectorAll('.bottom-nav .nav-item').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const tab = btn.dataset.tab;
-            state.activeTab = tab;
-            document.querySelectorAll('.bottom-nav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
-            const scroller = document.getElementById('app-scroll');
-            if (scroller) scroller.scrollTop = 0;
-          });
+        document.addEventListener('click', async (e) => {
+          const target = e.target.closest('[data-action]');
+          if (!target) return;
+          const action = target.dataset.action;
+
+          switch (action) {
+            case 'switch-tab':
+              switchTab(target.dataset.tab);
+              break;
+
+            case 'switch-fridge-sub':
+              state.fridgeSub = target.dataset.sub === 'recipes' ? 'recipes' : 'ingredients';
+              renderFridgeTab();
+              break;
+
+            case 'rollback-path': {
+              const idx = Number(target.dataset.idx);
+              state.randomPickId = null;
+              state.decisionPath = idx < 0 ? [] : state.decisionPath.slice(0, idx + 1);
+              renderDecisionTab();
+              break;
+            }
+
+            case 'answer-dim': {
+              const dimId = target.dataset.dim;
+              const val = target.dataset.val;
+              const label = target.dataset.label;
+              state.decisionPath.push({ dimId, val, label, cnt: 0 });
+              state.randomPickId = null;
+              renderDecisionTab();
+              break;
+            }
+
+            case 'choose-meal': {
+              const meal = buildCandidates().find((c) => c.id === target.dataset.id);
+              if (!meal) return;
+              state.data.logs.push({
+                id: uid('log'),
+                date: getLocalDateStr(),
+                time: getLocalTimeStr(),
+                name: meal.name,
+                source: meal.source,
+                restaurant: meal.restaurant || '',
+                kcal: meal.kcal
+              });
+              await Storage.save(state.data);
+              renderHeader();
+              renderLogsAndChart();
+              showToast(`✅ 已記錄「${meal.name}」(${meal.kcal} kcal)`);
+              break;
+            }
+
+            case 'open-add-ing':
+              openIngredientModal(null);
+              break;
+            case 'edit-ing':
+              openIngredientModal(target.dataset.id);
+              break;
+            case 'del-ing': {
+              const ing = state.data.ingredients.find((i) => i.id === target.dataset.id);
+              if (!ing) return;
+              const affected = state.data.recipes.filter((r) =>
+                (r.items || []).some((it) => it.ingredientId === ing.id)
+              ).length;
+              const desc = affected > 0
+                ? `確定要刪除「${ing.name}」嗎？此食材正被 ${affected} 道食譜引用，刪除後將自動從這些食譜中移除該項目。`
+                : `確定要刪除「${ing.name}」嗎？`;
+              openConfirm('刪除食材', desc, '確定刪除', async () => {
+                state.data.ingredients = state.data.ingredients.filter((i) => i.id !== ing.id);
+                state.data.recipes.forEach((r) => {
+                  r.items = (r.items || []).filter((it) => it.ingredientId !== ing.id);
+                });
+                await Storage.save(state.data);
+                renderAll();
+                showToast('已刪除食材並同步清理關聯食譜');
+              });
+              break;
+            }
+
+            case 'open-add-recipe':
+              openRecipeModal(null);
+              break;
+            case 'edit-recipe':
+              openRecipeModal(target.dataset.id);
+              break;
+            case 'del-recipe': {
+              const rec = state.data.recipes.find((r) => r.id === target.dataset.id);
+              if (!rec) return;
+              openConfirm('刪除食譜', `確定要刪除自煮食譜「${rec.name}」嗎？`, '確定刪除', async () => {
+                state.data.recipes = state.data.recipes.filter((r) => r.id !== rec.id);
+                await Storage.save(state.data);
+                renderAll();
+                showToast('已刪除食譜');
+              });
+              break;
+            }
+
+            case 'open-add-dine':
+              openDineOutModal(null);
+              break;
+            case 'edit-dine':
+              openDineOutModal(target.dataset.id);
+              break;
+            case 'del-dine': {
+              const d = state.data.dineout.find((x) => x.id === target.dataset.id);
+              if (!d) return;
+              openConfirm('刪除外食', `確定要刪除「${d.restaurant} - ${d.name}」嗎？`, '確定刪除', async () => {
+                state.data.dineout = state.data.dineout.filter((x) => x.id !== d.id);
+                await Storage.save(state.data);
+                renderAll();
+                showToast('已刪除外食餐點');
+              });
+              break;
+            }
+
+            case 'set-chart-days':
+              state.chartDays = safeNum(target.dataset.days, 7, 7, 30);
+              renderLogsAndChart();
+              break;
+
+            case 'select-chart-date': {
+              const date = target.dataset.date;
+              if (!isValidDateStr(date)) return;
+              state.selectedDate = state.selectedDate === date ? null : date;
+              renderLogsAndChart();
+              break;
+            }
+
+            case 'clear-day-filter':
+              state.selectedDate = null;
+              renderLogsAndChart();
+              break;
+
+            case 'edit-target':
+              openTargetModal();
+              break;
+
+            case 'toggle-manual-form': {
+              const f = document.getElementById('manualLogForm');
+              f.style.display = f.style.display === 'none' ? 'grid' : 'none';
+              if (f.style.display === 'grid' && !document.getElementById('manualDate').value) {
+                document.getElementById('manualDate').value = getLocalDateStr();
+              }
+              break;
+            }
+
+            case 'del-log':
+              state.data.logs = state.data.logs.filter((l) => l.id !== target.dataset.id);
+              await Storage.save(state.data);
+              renderHeader();
+              renderLogsAndChart();
+              showToast('已刪除該筆飲食紀錄');
+              break;
+
+            case 'open-clear-sample':
+              openClearSampleModal();
+              break;
+
+            case 'export-json': {
+              try {
+                const payload = { version: APP_VERSION, exportedAt: new Date().toISOString(), data: state.data };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `今天吃什麼_備份_${getLocalDateStr()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('已匯出 JSON 備份檔');
+              } catch (err) {
+                showToast('匯出失敗，請稍後再試');
+              }
+              break;
+            }
+
+            case 'import-json':
+              document.getElementById('importFileInput').click();
+              break;
+
+            case 'reset-default':
+              openConfirm(
+                '還原預設範例資料',
+                '這將覆蓋目前的食材、食譜、外食清單與飲食紀錄，還原為內建範例資料，確定嗎？',
+                '確定還原',
+                async () => {
+                  state.data = getDefaultData();
+                  state.decisionPath = [];
+                  state.randomPickId = null;
+                  state.selectedDate = null;
+                  await Storage.save(state.data);
+                  renderAll();
+                  showToast('已還原預設範例資料');
+                }
+              );
+              break;
+
+            case 'update-app':
+              forceUpdatePwa();
+              break;
+
+            case 'download-icon':
+              downloadAppleTouchIcon();
+              break;
+          }
+        });
+
+        // 冰箱庫存開關委派
+        document.addEventListener('change', async (e) => {
+          const el = e.target;
+          if (el.dataset.action === 'toggle-ing') {
+            const ing = state.data.ingredients.find((i) => i.id === el.dataset.id);
+            if (!ing) return;
+            ing.inStock = el.checked;
+            await Storage.save(state.data);
+            renderAll();
+          }
         });
 
         document.getElementById('allowMissingToggle').addEventListener('change', (e) => {
@@ -2252,246 +2976,73 @@
         });
 
         document.getElementById('btnRandomMeal').addEventListener('click', () => {
-          const pool = getPoolAtPath(state.decisionPath);
-          if (pool.length === 0) return;
+          const pool = validateAndComputePath();
+          if (pool.length === 0) {
+            showToast('目前沒有可抽籤的候選餐點');
+            return;
+          }
           state.randomPickId = pool[Math.floor(Math.random() * pool.length)].id;
           renderDecisionTab();
         });
 
-        document.getElementById('flowchartTrack').addEventListener('click', (e) => {
-          const node = e.target.closest('[data-rollback]');
-          if (!node) return;
-          const idx = Number(node.dataset.rollback);
-          state.randomPickId = null;
-          state.decisionPath = idx < 0 ? [] : state.decisionPath.slice(0, idx + 1);
-          renderDecisionTab();
+        document.getElementById('dineOutSearchInput').addEventListener('input', (e) => {
+          state.dineOutQuery = e.target.value || '';
+          renderDineOutTab();
         });
 
-        document.getElementById('tab-decision').addEventListener('click', async (e) => {
-          const bin = e.target.closest('.binary-btn');
-          if (bin) {
-            const nextPath = [
-              ...state.decisionPath,
-              { dimId: bin.dataset.dim, val: bin.dataset.val, label: bin.dataset.label, cnt: 0 }
-            ];
-            nextPath[nextPath.length - 1].cnt = getPoolAtPath(nextPath).length;
-            state.decisionPath = nextPath;
-            state.randomPickId = null;
-            renderDecisionTab();
-            return;
-          }
-
-          const choose = e.target.closest('[data-choose-meal]');
-          if (choose) {
-            const meal = buildCandidates().find((c) => c.id === choose.dataset.chooseMeal);
-            if (!meal) return;
-            const now = new Date();
-            const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            state.data.mealLogs.push({
-              id: uid('log'),
-              date: formatDateOffset(0),
-              time,
-              name: meal.name,
-              source: meal.source,
-              restaurant: meal.restaurant || '',
-              kcal: meal.kcal,
-              ts: Date.now()
-            });
-            await Storage.save(state.data);
-            renderHeader();
-            renderLogsAndChart();
-            showToast(`✅ 已記錄「${meal.name}」(${meal.kcal} kcal)`);
-          }
-        });
-
-        document.getElementById('fridgeSubTabs').addEventListener('click', (e) => {
-          const btn = e.target.closest('.seg-btn');
-          if (!btn) return;
-          state.fridgeSub = btn.dataset.sub;
-          document.querySelectorAll('#fridgeSubTabs .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          renderFridgeTab();
-        });
-
-        document.getElementById('btnAddIngredient').addEventListener('click', openAddIngredientModal);
-        document.getElementById('btnAddRecipe').addEventListener('click', openAddRecipeModal);
-        document.getElementById('btnAddDineOut').addEventListener('click', openAddDineOutModal);
-
-        document.getElementById('ingredientGrid').addEventListener('change', async (e) => {
-          const cb = e.target.closest('input[data-toggle-ing]');
-          if (!cb) return;
-          const ing = state.data.ingredients.find((i) => i.id === cb.dataset.toggleIng);
-          if (!ing) return;
-          ing.inStock = cb.checked;
-          await Storage.save(state.data);
-          state.decisionPath = [];
-          renderAll();
-        });
-
-        document.getElementById('ingredientGrid').addEventListener('click', (e) => {
-          const del = e.target.closest('[data-del-ing]');
-          if (!del) return;
-          const ing = state.data.ingredients.find((i) => i.id === del.dataset.delIng);
-          if (!ing) return;
-          openConfirm('刪除食材', `確定要刪除「${ing.name}」嗎？`, async () => {
-            state.data.ingredients = state.data.ingredients.filter((i) => i.id !== ing.id);
-            await Storage.save(state.data);
-            renderAll();
-            showToast('已刪除食材');
-          });
-        });
-
-        document.getElementById('recipeGrid').addEventListener('click', (e) => {
-          const del = e.target.closest('[data-del-recipe]');
-          if (!del) return;
-          const rec = state.data.recipes.find((r) => r.id === del.dataset.delRecipe);
-          if (!rec) return;
-          openConfirm('刪除食譜', `確定要刪除「${rec.name}」嗎？`, async () => {
-            state.data.recipes = state.data.recipes.filter((r) => r.id !== rec.id);
-            await Storage.save(state.data);
-            state.decisionPath = [];
-            renderAll();
-            showToast('已刪除食譜');
-          });
-        });
-
-        document.getElementById('dineOutGrid').addEventListener('click', (e) => {
-          const del = e.target.closest('[data-del-dine]');
-          if (!del) return;
-          const d = state.data.dineOut.find((x) => x.id === del.dataset.delDine);
-          if (!d) return;
-          openConfirm('刪除外食', `確定要刪除「${d.restaurant} - ${d.name}」嗎？`, async () => {
-            state.data.dineOut = state.data.dineOut.filter((x) => x.id !== d.id);
-            await Storage.save(state.data);
-            state.decisionPath = [];
-            renderAll();
-            showToast('已刪除外食餐點');
-          });
-        });
-
-        document.getElementById('chartRangePills').addEventListener('click', (e) => {
-          const pill = e.target.closest('.range-pill');
-          if (!pill) return;
-          state.chartDays = Number(pill.dataset.days) || 7;
-          document.querySelectorAll('#chartRangePills .range-pill').forEach((p) => p.classList.toggle('active', p === pill));
-          renderLogsAndChart();
-        });
-
-        document.getElementById('calorieChartWrap').addEventListener('click', (e) => {
-          const hit = e.target.closest('[data-chart-date]');
-          if (!hit) return;
-          const date = hit.dataset.chartDate;
-          state.selectedDate = state.selectedDate === date ? null : date;
-          renderLogsAndChart();
-        });
-
-        document.getElementById('selectedDayBanner').addEventListener('click', (e) => {
-          if (e.target.closest('#btnClearDayFilter')) {
-            state.selectedDate = null;
-            renderLogsAndChart();
-          }
-        });
-
-        document.getElementById('btnEditTarget').addEventListener('click', openTargetModal);
-
-        const manualForm = document.getElementById('manualLogForm');
-        document.getElementById('manualDate').value = formatDateOffset(0);
-        document.getElementById('btnToggleManualForm').addEventListener('click', () => {
-          manualForm.style.display = manualForm.style.display === 'none' ? 'grid' : 'none';
-        });
-
-        manualForm.addEventListener('submit', async (e) => {
+        document.getElementById('manualDate').value = getLocalDateStr();
+        document.getElementById('manualLogForm').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const date = document.getElementById('manualDate').value || formatDateOffset(0);
-          const name = document.getElementById('manualName').value.trim();
-          const source = document.getElementById('manualSource').value;
-          const kcal = Math.max(0, Number(document.getElementById('manualKcal').value) || 0);
-          if (!name) return;
+          const dateVal = document.getElementById('manualDate').value;
+          const date = isValidDateStr(dateVal) ? dateVal : getLocalDateStr();
+          const name = document.getElementById('manualName').value.trim().slice(0, 60);
+          const source = document.getElementById('manualSource').value === 'home' ? 'home' : 'dine_out';
+          const kcal = Math.round(safeNum(document.getElementById('manualKcal').value, 0, 0, 10000));
+          if (!name) { showToast('請輸入餐點名稱'); return; }
 
-          const now = new Date();
-          const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          state.data.mealLogs.push({
-            id: uid('log'), date, time, name, source, restaurant: '', kcal, ts: Date.now()
+          state.data.logs.push({
+            id: uid('log'),
+            date,
+            time: getLocalTimeStr(),
+            name,
+            source,
+            restaurant: '',
+            kcal
           });
           await Storage.save(state.data);
           document.getElementById('manualName').value = '';
           document.getElementById('manualKcal').value = '';
-          manualForm.style.display = 'none';
+          document.getElementById('manualLogForm').style.display = 'none';
           renderHeader();
           renderLogsAndChart();
           showToast(`已補記「${name}」(${kcal} kcal)`);
         });
 
-        document.getElementById('mealLogList').addEventListener('click', async (e) => {
-          const del = e.target.closest('[data-del-log]');
-          if (!del) return;
-          state.data.mealLogs = state.data.mealLogs.filter((l) => l.id !== del.dataset.delLog);
-          await Storage.save(state.data);
-          renderHeader();
-          renderLogsAndChart();
-          showToast('已刪除該筆紀錄');
-        });
-
-        document.getElementById('btnUpdateApp').addEventListener('click', forceUpdatePwa);
-        document.getElementById('btnDownloadIcon').addEventListener('click', downloadAppleTouchIcon);
-
-        document.getElementById('btnExportJson').addEventListener('click', () => {
-          const payload = { version: APP_VERSION, exportedAt: new Date().toISOString(), data: state.data };
-          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `今天吃什麼_備份_${formatDateOffset(0)}.json`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(url);
-          showToast('已匯出 JSON 備份檔');
-        });
-
-        const fileInput = document.getElementById('importFileInput');
-        document.getElementById('btnImportJson').addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', async (e) => {
-          const file = e.target.files[0];
+        document.getElementById('importFileInput').addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
           if (!file) return;
           try {
-            const parsed = JSON.parse(await file.text());
-            const imp = parsed.data || parsed;
-            if (!Array.isArray(imp.ingredients) || !Array.isArray(imp.recipes) || !Array.isArray(imp.dineOut)) {
-              throw new Error('格式錯誤');
-            }
-            state.data = {
-              settings: imp.settings || { dailyKcalTarget: 1800 },
-              ingredients: imp.ingredients,
-              recipes: imp.recipes,
-              dineOut: imp.dineOut,
-              mealLogs: Array.isArray(imp.mealLogs) ? imp.mealLogs : []
-            };
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const rawData = parsed && typeof parsed === 'object' ? (parsed.data || parsed) : null;
+            if (!rawData || typeof rawData !== 'object') throw new Error('Invalid JSON');
+            state.data = sanitizeState(rawData);
             await Storage.save(state.data);
             state.decisionPath = [];
+            state.randomPickId = null;
             state.selectedDate = null;
             renderAll();
-            showToast('已成功還原 JSON 備份！');
-          } catch {
-            showToast('匯入失敗：請確認檔案格式正確');
+            showToast('📥 已成功匯入並還原備份資料！');
+          } catch (err) {
+            showToast('匯入失敗：檔案格式錯誤，原有資料不受影響');
           } finally {
-            fileInput.value = '';
+            e.target.value = '';
           }
-        });
-
-        document.getElementById('btnResetDefault').addEventListener('click', () => {
-          openConfirm('還原預設範例資料', '這將覆蓋目前的食材、食譜、外食清單與紀錄，確定還原嗎？', async () => {
-            state.data = getDefaultData();
-            await Storage.save(state.data);
-            state.decisionPath = [];
-            state.selectedDate = null;
-            renderAll();
-            showToast('已還原預設範例資料');
-          });
         });
       }
 
       /* =========================================================
-         11. 啟動流程
+         14. 啟動流程
       ========================================================= */
       window.addEventListener('DOMContentLoaded', async () => {
         initViewportAndMode();
